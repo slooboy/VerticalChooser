@@ -1,0 +1,3110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grid Viewer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cinzel:wght@600&family=Inter:wght@600;700&family=Nunito:wght@700;800&family=Oswald:wght@600&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #f5f5f5;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            overflow: hidden;
+            background: #e0e0e0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .frame {
+            width: 1575px; /* 7 columns * 225px (1.5x tile width for center row) */
+            height: 2532px;
+            position: relative;
+            border: 2px solid #333;
+            background: white;
+            overflow: hidden;
+            user-select: none; /* Prevent text selection during drag */
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            touch-action: none; /* Enable touch/pointer dragging without page scroll */
+            -ms-touch-action: none;
+            cursor: grab;
+        }
+        
+        .frame:active {
+            cursor: grabbing;
+        }
+
+        .center-line {
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: 50%;
+            height: 2px;
+            background: blue;
+            z-index: 1000;
+            pointer-events: none;
+        }
+
+
+        .grid-container {
+            width: 1575px; /* Accommodate wider center row tiles */
+            position: absolute;
+            top: 0;
+            left: 0;
+            will-change: transform;
+            /* Container positioning will be handled dynamically */
+        }
+
+        .grid {
+            display: none; /* Not using grid layout anymore */
+        }
+        
+        .row-wrapper {
+            will-change: transform, top;
+            position: relative;
+        }
+
+        .row-content {
+            position: absolute;
+            left: 0;
+            top: 0;
+            will-change: transform;
+            transform-origin: top left;
+        }
+        
+        .row-heading {
+            position: absolute;
+            left: 0;
+            top: 0;
+            font-size: 24px;
+            font-weight: 700;
+            color: white;
+            z-index: 20;
+            white-space: nowrap;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            padding: 10px 0 0 20px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            pointer-events: none;
+            background: linear-gradient(to right, rgba(0,0,0,0.4) 0%, rgba(0,0,0,0) 50%);
+            transform-origin: top left;
+        }
+
+        .square {
+            width: 100%;
+            height: 100%;
+            border: 1px solid #ccc;
+            border-radius: 18px;
+            --title-font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            font-weight: 600;
+            color: white;
+            background: #333;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            position: relative;
+            padding: 15px;
+            text-align: center;
+            overflow: hidden;
+        }
+
+        /* Thematic title fonts (titles only) */
+        .square.movie { --title-font: 'Bebas Neue', Impact, 'Arial Narrow', Arial, sans-serif; }
+        .square.concert { --title-font: 'Oswald', 'Inter', system-ui, sans-serif; }
+        .square.sports { --title-font: 'Oswald', 'Inter', system-ui, sans-serif; }
+        .square.theatre, .square.museum { --title-font: 'Cinzel', Georgia, serif; }
+        .square.romantic, .square.restaurant { --title-font: 'Playfair Display', Georgia, serif; }
+        .square.kids, .square.class, .square.workshop { --title-font: 'Nunito', 'Inter', system-ui, sans-serif; }
+
+        /* Calendar tiles: use the background image as the primary UI */
+        .square.calendar {
+            padding: 0;
+            cursor: pointer;
+            border-color: rgba(255,255,255,0.15);
+        }
+
+        .square.calendar::before {
+            background: none;
+        }
+
+        .square.calendar .square-label,
+        .square.calendar .square-content {
+            display: none;
+        }
+
+        .square.calendar.selected {
+            box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.9);
+        }
+
+        /* Category hooks (no-op, avoids empty ruleset warnings) */
+        .square.workshop,
+        .square.sports,
+        .square.class { outline: 0; }
+
+        .square::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.3) 0%, rgba(0,0,0,0.6) 100%);
+            z-index: 1;
+        }
+
+        .square:hover {
+            transform: scale(1.02);
+            transition: transform 0.2s;
+            z-index: 10;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+        }
+
+        .square:hover::before {
+            background: linear-gradient(to bottom, rgba(0,0,0,0.2) 0%, rgba(0,0,0,0.5) 100%);
+        }
+
+        .square-label {
+            font-size: 12px;
+            opacity: 0.9;
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            font-weight: 600;
+            z-index: 2;
+            background: rgba(0,0,0,0.5);
+            padding: 2px 6px;
+            border-radius: 3px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
+            display: none; /* remove row/column identifier */
+        }
+
+        .square-content {
+            position: relative;
+            z-index: 2;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+        }
+
+        .square-title {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            line-height: 1.2;
+            font-family: var(--title-font);
+        }
+
+        .square-subtitle {
+            font-size: 14px;
+            font-weight: 400;
+            opacity: 0.95;
+            line-height: 1.3;
+        }
+
+        .square-datetime {
+            margin-top: 10px;
+            font-size: 12px;
+            font-weight: 700;
+            opacity: 0.92;
+            line-height: 1.25;
+            white-space: pre-line;
+        }
+
+        .square-icon {
+            font-size: 48px;
+            margin-bottom: 10px;
+            filter: drop-shadow(2px 2px 4px rgba(0,0,0,0.8));
+            display: none; /* prefer image-backed tiles over emoji icons */
+        }
+
+        .square-type {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            opacity: 0.9;
+            margin-top: 8px;
+            font-weight: 500;
+        }
+
+        .controls {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .control-btn {
+            padding: 10px 20px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .control-btn:hover {
+            background: #5568d3;
+        }
+
+        .centerline-title {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 15px 20px;
+            border-radius: 5px;
+            font-size: 16px;
+            font-weight: 600;
+            z-index: 1000;
+            max-width: 300px;
+            text-align: right;
+        }
+    </style>
+</head>
+<body>
+    <div class="container" id="container">
+        <div class="frame" id="frame">
+            <div class="center-line"></div>
+            <div class="grid-container" id="gridContainer">
+                <div class="grid" id="grid"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="centerline-title" id="centerlineTitle"></div>
+
+    <script src="js/content.js"></script>
+    <script>
+        const gridContainer = document.getElementById('gridContainer');
+        const container = document.getElementById('container');
+        const centerlineTitle = document.getElementById('centerlineTitle');
+        const Content = window.VerticalChooserContent;
+        if (!Content) {
+            throw new Error('Missing content. Expected window.VerticalChooserContent from js/content.js');
+        }
+
+        // Generate grid squares with events
+        const grid = document.getElementById('grid');
+        const rows = Content.rowHeadings.length;
+        const visibleCols = 7; // viewport columns
+        const cols = 21; // total columns per row (enables horizontal scrolling)
+        const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        
+        // Function to get row label (A-Z, then AA, AB, etc.)
+        function getRowLabel(rowIndex) {
+            if (rowIndex < 26) {
+                return letters[rowIndex];
+            } else {
+                const firstLetter = letters[Math.floor((rowIndex - 26) / 26)];
+                const secondLetter = letters[(rowIndex - 26) % 26];
+                return firstLetter + secondLetter;
+            }
+        }
+        
+        function getRowHeading(rowIndex) {
+            return Content.rowHeadings[rowIndex] || '';
+        }
+
+        // Calendar row (row 0): 7 clickable month tiles starting from the current month
+        const monthAbbr = Content.monthAbbr;
+        const monthFull = Content.monthFull;
+
+        // Music title generator (concert tiles): uses one of 4 templates.
+        const givenNames = Content.givenNames;
+        const surnames = Content.surnames;
+        const baseWords = Content.baseWords;
+        const pluralAnimals = Content.pluralAnimals;
+        const locations = Content.locations;
+        const royalTitles = Content.royalTitles;
+
+        function titleCase(word) {
+            if (!word) return '';
+            return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+        }
+
+        function pluralizeRoyal(title) {
+            const t = title.trim();
+            const lower = t.toLowerCase();
+            // basic English pluralization rules for our list
+            if (lower.endsWith('s') || lower.endsWith('x') || lower.endsWith('z') || lower.endsWith('ch') || lower.endsWith('sh')) {
+                return `${t}es`;
+            }
+            return `${t}s`;
+        }
+
+        function distortWord(word) {
+            // "random-word, spelling any s as z and any er as r"
+            const w = (word || '').toLowerCase().replaceAll('er', 'r').replaceAll('s', 'z');
+            return titleCase(w);
+        }
+
+        function pick(arr) {
+            return arr[Math.floor(Math.random() * arr.length)];
+        }
+
+        function generateConcertTitle() {
+            const template = Math.floor(Math.random() * 4);
+            if (template === 0) {
+                // given-name surname
+                return `${pick(givenNames)} ${pick(surnames)}`;
+            }
+            if (template === 1) {
+                // random-word, with s→z and er→r
+                return distortWord(pick(baseWords));
+            }
+            if (template === 2) {
+                // The _______ of ________
+                return `The ${pick(pluralAnimals)} of ${pick(locations)}`;
+            }
+            // number royal-title (plural/singular depending on the number)
+            const n = 1 + Math.floor(Math.random() * 12);
+            const title = pick(royalTitles);
+            const finalTitle = (n === 1) ? title : pluralizeRoyal(title);
+            return `${n} ${finalTitle}`;
+        }
+
+        function applyConcertTitleTemplates() {
+            const squares = gridContainer.querySelectorAll('.square');
+            const usedTitles = new Set();
+            for (let i = 0; i < allEvents.length; i++) {
+                const ev = allEvents[i];
+                if (!ev || ev.type !== 'concert') continue;
+
+                let next = '';
+                for (let tries = 0; tries < 40; tries++) {
+                    const candidate = generateConcertTitle();
+                    if (!usedTitles.has(candidate)) {
+                        next = candidate;
+                        break;
+                    }
+                }
+                if (!next) next = generateConcertTitle();
+
+                usedTitles.add(next);
+                ev.title = next;
+
+                const el = squares[i];
+                const titleEl = el?.querySelector?.('.square-title');
+                if (titleEl) titleEl.textContent = next;
+            }
+        }
+
+        // Sports title generator: keep generic sporting-event, but qualify it:
+        // 1) brand-name sporting-event
+        // 2) sporting-event at venue
+        const sportsBrands = Content.sportsBrands;
+        const sportsVenues = Content.sportsVenues;
+        const genericSportingEvents = Content.genericSportingEvents;
+
+        function normalizeSportingEventTitle(title) {
+            const t = (title || '').trim();
+            if (!t) return '';
+            // Remove " at venue" if present
+            const atSplit = t.split(/\s+at\s+/i);
+            const left = atSplit[0].trim();
+            // Remove any known brand prefix
+            for (const brand of sportsBrands) {
+                if (left.toLowerCase().startsWith(brand.toLowerCase() + ' ')) {
+                    return left.slice(brand.length + 1).trim();
+                }
+            }
+            return left;
+        }
+
+        function generateSportsTitleFromBase(baseEvent) {
+            const base = baseEvent || pick(genericSportingEvents);
+            if (Math.random() < 0.5) {
+                return `${pick(sportsBrands)} ${base}`;
+            }
+            return `${base} at ${pick(sportsVenues)}`;
+        }
+
+        function applySportsTitleTemplates() {
+            const squares = gridContainer.querySelectorAll('.square');
+            const usedTitles = new Set();
+            let baseIdx = 0;
+
+            for (let i = 0; i < allEvents.length; i++) {
+                const ev = allEvents[i];
+                if (!ev || ev.type !== 'sports') continue;
+
+                const baseFromExisting = normalizeSportingEventTitle(ev.title);
+                const baseFromList = genericSportingEvents[baseIdx % genericSportingEvents.length];
+                baseIdx++;
+                const base = baseFromExisting || baseFromList;
+
+                let next = '';
+                for (let tries = 0; tries < 60; tries++) {
+                    const candidate = generateSportsTitleFromBase(base);
+                    if (!usedTitles.has(candidate)) {
+                        next = candidate;
+                        break;
+                    }
+                }
+                if (!next) next = generateSportsTitleFromBase(base);
+
+                usedTitles.add(next);
+                ev.title = next;
+
+                const el = squares[i];
+                const titleEl = el?.querySelector?.('.square-title');
+                if (titleEl) titleEl.textContent = next;
+            }
+        }
+
+        // Date/time generation & rendering
+        function mulberry32(seed) {
+            let a = seed >>> 0;
+            return function () {
+                a |= 0;
+                a = (a + 0x6D2B79F5) | 0;
+                let t = Math.imul(a ^ (a >>> 15), 1 | a);
+                t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+
+        function formatDateTime(d) {
+            const date = d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+            const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+            return `${date} • ${time}`;
+        }
+
+        function formatDateRange(a, b) {
+            const start = a.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+            const end = b.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+            return `${start} – ${end}`;
+        }
+
+        function makeTime(d, hour, minute) {
+            const x = new Date(d);
+            x.setHours(hour, minute, 0, 0);
+            return x;
+        }
+
+        function applyEventSchedules() {
+            const squares = gridContainer.querySelectorAll('.square');
+            const now = new Date();
+            now.setSeconds(0, 0);
+
+            const hoursOptions = ['10:00 AM–6:00 PM', '11:00 AM–7:00 PM', '9:00 AM–5:00 PM'];
+            const concertTimes = [
+                [19, 0], [19, 30], [20, 0], [20, 30], [21, 0]
+            ];
+            const dayTimes = [
+                [10, 0], [11, 0], [12, 0], [14, 0], [16, 0], [18, 0]
+            ];
+
+            for (let i = 0; i < allEvents.length; i++) {
+                const ev = allEvents[i];
+                if (!ev || ev.type === 'calendar') continue;
+
+                const rng = mulberry32(0x9e3779b9 ^ (i * 2654435761));
+                const rowIndex = Math.floor(i / cols);
+                const isTonightRow = getRowHeading(rowIndex) === 'TONIGHT';
+
+                const daysAhead = isTonightRow ? 0 : Math.floor(rng() * 28); // next 4 weeks (TONIGHT = today)
+                const baseDay = new Date(now);
+                baseDay.setDate(now.getDate() + daysAhead);
+                baseDay.setHours(0, 0, 0, 0);
+
+                let whenText = '';
+
+                if (ev.type === 'museum') {
+                    // Museums are always ongoing
+                    const hours = hoursOptions[Math.floor(rng() * hoursOptions.length)];
+                    whenText = `Ongoing\n${hours}`;
+                } else if (ev.type === 'exhibition') {
+                    // Exhibitions: date range + hours
+                    // For TONIGHT row, ensure the range includes today.
+                    const startOffset = isTonightRow ? -Math.floor(rng() * 3) : -Math.floor(rng() * 10); // may have already started
+                    const start = new Date(now);
+                    start.setDate(now.getDate() + startOffset);
+                    start.setHours(0, 0, 0, 0);
+                    const durationDays = 14 + Math.floor(rng() * 56); // 2–10 weeks
+                    const end = new Date(start);
+                    end.setDate(start.getDate() + durationDays);
+                    const hours = hoursOptions[Math.floor(rng() * hoursOptions.length)];
+                    whenText = `${formatDateRange(start, end)}\n${hours}`;
+                } else if (ev.type === 'concert') {
+                    // Concerts can have multiple date/times
+                    const count = 2 + Math.floor(rng() * 3); // 2–4 dates/times
+                    const showLines = [];
+                    if (isTonightRow) {
+                        // Multiple showtimes *tonight* (same date, different times)
+                        const picked = new Set();
+                        for (let k = 0; k < count; k++) {
+                            let pickIdx = Math.floor(rng() * concertTimes.length);
+                            let guard = 0;
+                            while (picked.has(pickIdx) && guard++ < 20) pickIdx = Math.floor(rng() * concertTimes.length);
+                            picked.add(pickIdx);
+                            const [h, m] = concertTimes[pickIdx];
+                            showLines.push(formatDateTime(makeTime(baseDay, h, m)));
+                        }
+                        showLines.sort(); // stable-ish order
+                    } else {
+                        for (let k = 0; k < count; k++) {
+                            const d = new Date(baseDay);
+                            d.setDate(baseDay.getDate() + k);
+                            const [h, m] = concertTimes[Math.floor(rng() * concertTimes.length)];
+                            showLines.push(formatDateTime(makeTime(d, h, m)));
+                        }
+                    }
+                    // Keep tile readable: show first 2, then "+N more"
+                    if (showLines.length <= 2) {
+                        whenText = showLines.join('\n');
+                    } else {
+                        whenText = `${showLines[0]}\n${showLines[1]}\n+${showLines.length - 2} more`;
+                    }
+                } else {
+                    // Default: single date/time
+                    const isEvening = isTonightRow || (ev.type === 'theatre' || ev.type === 'sports' || ev.type === 'romantic');
+                    const times = isEvening ? concertTimes : dayTimes;
+                    const [h, m] = times[Math.floor(rng() * times.length)];
+                    whenText = formatDateTime(makeTime(baseDay, h, m));
+                }
+
+                ev.whenText = whenText;
+
+                const squareEl = squares[i];
+                const dtEl = squareEl?.querySelector?.('.square-datetime');
+                if (dtEl) dtEl.textContent = whenText || '';
+            }
+        }
+
+        function makeCalendarTileSvgDataUrl({ abbr, year, isCurrentMonth = false, weekday = '', dayOfMonth = 1 }) {
+            const svg = `
+<svg xmlns="http://www.w3.org/2000/svg" width="500" height="500" viewBox="0 0 500 500">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b2f36"/>
+      <stop offset="1" stop-color="#171a20"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="500" height="500" rx="28" fill="url(#bg)" stroke="#3a414b" stroke-width="4"/>
+
+  <text x="44" y="120" font-family="Arial, sans-serif" font-size="96" font-weight="800" fill="#ffffff" letter-spacing="2">${abbr}</text>
+  <text x="46" y="160" font-family="Arial, sans-serif" font-size="26" font-weight="700" fill="#cbd5e1">${year}</text>
+
+  <g transform="translate(44, 198)">
+    <!-- Light grey calendar card (only this portion should be light) -->
+    <rect x="0" y="0" width="412" height="258" rx="18" fill="#e9ecef" stroke="#cbd5e1" stroke-width="2"/>
+    ${isCurrentMonth ? `
+    <!-- Current month: show weekday + today's date -->
+    <text x="20" y="58" font-family="Arial, sans-serif" font-size="26" font-weight="800" fill="#111827" letter-spacing="2">${weekday}</text>
+    <text x="20" y="190" font-family="Arial, sans-serif" font-size="140" font-weight="900" fill="#111827">${dayOfMonth}</text>
+    <rect x="20" y="214" width="372" height="18" rx="9" fill="rgba(17,24,39,0.10)"/>
+    ` : `
+    <!-- greeked header -->
+    <rect x="18" y="18" width="376" height="20" rx="8" fill="#dfe3e8"/>
+    <!-- greeked calendar grid -->
+    ${(() => {
+        const cols = 7;
+        const rows = 5;
+        const cellW = 48;
+        const cellH = 26;
+        const gapX = 8;
+        const gapY = 10;
+        const startX = 18;
+        const startY = 56;
+        let out = '';
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                const x = startX + c * (cellW + gapX);
+                const y = startY + r * (cellH + gapY);
+                const shade = (r + c) % 3 === 0 ? 0.22 : ((r + c) % 3 === 1 ? 0.16 : 0.10);
+                out += `<rect x="${x}" y="${y}" width="${cellW}" height="${cellH}" rx="7" fill="rgba(17,24,39,${shade})"/>`;
+            }
+        }
+        return out;
+    })()}
+    `}
+  </g>
+</svg>`.trim();
+
+            return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+        }
+
+        function buildCalendarRowTiles() {
+            const today = new Date();
+            const start = new Date(today);
+            // Normalize to the first day to avoid month rollover edge-cases for month tiles
+            start.setDate(1);
+
+            const tiles = [];
+            for (let i = 0; i < cols; i++) {
+                const d = new Date(start);
+                d.setMonth(start.getMonth() + i);
+                const m = d.getMonth();
+                const y = d.getFullYear();
+                const abbr = monthAbbr[m];
+
+                const isCurrentMonth = (i === 0);
+                const weekday = today.toLocaleDateString(undefined, { weekday: 'short' }).toUpperCase();
+                const dayOfMonth = today.getDate();
+
+                tiles.push({
+                    type: 'calendar',
+                    title: monthFull[m],
+                    subtitle: `${y}`,
+                    icon: '📅',
+                    imageUrl: makeCalendarTileSvgDataUrl({ abbr, year: y, isCurrentMonth, weekday, dayOfMonth }),
+                    monthIndex: m,
+                    year: y,
+                    label: '' // keep the tile clean
+                });
+            }
+            return tiles;
+        }
+
+        // Row 7: Romantic (romantic-sounding events or venues)
+        const romanticVenues = Content.romanticVenues;
+        const romanticEvents = Content.romanticEvents;
+
+        function buildRomanticRowTiles() {
+            const tiles = [];
+            const used = new Set();
+            for (let i = 0; i < cols; i++) {
+                let title = '';
+                for (let tries = 0; tries < 40; tries++) {
+                    const candidate = `${pick(romanticEvents)} at ${pick(romanticVenues)}`;
+                    if (!used.has(candidate)) {
+                        title = candidate;
+                        used.add(candidate);
+                        break;
+                    }
+                }
+                if (!title) title = `${pick(romanticEvents)} at ${pick(romanticVenues)}`;
+
+                tiles.push({
+                    type: 'romantic',
+                    title,
+                    subtitle: 'Date night • Reservations suggested',
+                    icon: '💘',
+                    imageUrl: '', // filled by image hydration/dedupe
+                    label: ''
+                });
+            }
+            return tiles;
+        }
+
+        // Row 8: Family Time (kids-appropriate events)
+        const familyEvents = Content.familyEvents;
+
+        function buildFamilyTimeRowTiles() {
+            const tiles = [];
+            const used = new Set();
+            for (let i = 0; i < cols; i++) {
+                let pickEvent = null;
+                for (let tries = 0; tries < 40; tries++) {
+                    const candidate = familyEvents[Math.floor(Math.random() * familyEvents.length)];
+                    const key = `${candidate.title}|${candidate.subtitle}`;
+                    if (!used.has(key)) {
+                        used.add(key);
+                        pickEvent = candidate;
+                        break;
+                    }
+                }
+                if (!pickEvent) pickEvent = familyEvents[Math.floor(Math.random() * familyEvents.length)];
+
+                tiles.push({
+                    type: 'kids',
+                    title: pickEvent.title,
+                    subtitle: pickEvent.subtitle,
+                    icon: pickEvent.icon,
+                    imageUrl: '', // filled by image hydration/dedupe
+                    label: ''
+                });
+            }
+            return tiles;
+        }
+
+        // Content collection: 50 restaurants in Paris (from js/content.js)
+        const parisRestaurants = Content.parisRestaurants.map((r) => ({
+            type: 'restaurant',
+            title: r.title,
+            subtitle: r.subtitle,
+            icon: r.icon,
+            imageUrl: r.imageUrl || '',
+            label: ''
+        }));
+
+        function buildNearYouRowTiles() {
+            // Mixed local feed (Paris): restaurants + other nearby things with venues.
+            const tiles = [];
+            const neighborhoods = Content.parisNeighborhoods || [];
+            const venuesByType = Content.parisVenuesByType || {};
+
+            const pickFrom = (arr) => arr[Math.floor(Math.random() * arr.length)];
+            const withParisLocation = (ev, type) => {
+                const venueList = venuesByType[type] || venuesByType.generic || [];
+                const venue = venueList.length ? pickFrom(venueList) : 'Paris';
+                const hood = neighborhoods.length ? pickFrom(neighborhoods) : 'Paris';
+                return {
+                    ...ev,
+                    locationCity: 'Paris',
+                    locationVenue: venue,
+                    locationNeighborhood: hood,
+                    // Show the venue in subtitle to make "near you" obvious without adding new UI fields
+                    subtitle: `Paris • ${venue} • ${hood}`
+                };
+            };
+
+            const sources = {
+                restaurant: parisRestaurants.map(r => ({ type: 'restaurant', ...r, label: '' })),
+                museum: (Content.museums || []).map(m => ({ type: 'museum', ...m, label: '' })),
+                concert: (Content.concerts || []).map(c => ({ type: 'concert', ...c, label: '' })),
+                theatre: (Content.theatres || []).map(t => ({ type: 'theatre', ...t, label: '' })),
+                sports: (Content.sports || []).map(s => ({ type: 'sports', ...s, label: '' })),
+                kids: (Content.kids || []).map(k => ({ type: 'kids', ...k, label: '' })),
+                workshop: (Content.workshops || []).map(w => ({ type: 'workshop', ...w, label: '' })),
+                class: (Content.classes || []).map(c => ({ type: 'class', ...c, label: '' })),
+                movie: (Content.movies || []).map(m => ({ type: 'movie', ...m, icon: '🎬', label: '' }))
+            };
+
+            const order = [
+                'restaurant',
+                'restaurant',
+                'museum',
+                'concert',
+                'theatre',
+                'sports',
+                'kids',
+                'workshop',
+                'class',
+                'restaurant',
+                'movie'
+            ];
+
+            for (let i = 0; i < cols; i++) {
+                const kind = order[i % order.length];
+                const pool = sources[kind] || sources.restaurant;
+                const base = pool[Math.floor(Math.random() * pool.length)] || { type: kind, title: 'Near You', subtitle: 'Paris', icon: '📍', imageUrl: '', label: '' };
+                tiles.push(withParisLocation(base, kind));
+            }
+            return tiles;
+        }
+
+        // Create all 27 events with a mix of categories
+        const allEvents = [];
+        
+        /* Content arrays moved to `js/content.js` (safe to delete from HTML)
+        // Movies with poster images (using TMDB poster paths and placeholders)
+        const movies = [
+            { title: 'The Matrix', subtitle: 'Sci-Fi Action', imageUrl: 'https://image.tmdb.org/t/p/w500/f89U3ADr1oiB1s9GkdPOEpXUk5H.jpg' },
+            { title: 'Inception', subtitle: 'Mind-Bending Thriller', imageUrl: 'https://image.tmdb.org/t/p/w500/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg' },
+            { title: 'The Shawshank Redemption', subtitle: 'Drama Classic', imageUrl: 'https://image.tmdb.org/t/p/w500/q6y0Go1tsGEsmtFryDOJo3dEmqu.jpg' },
+            { title: 'Pulp Fiction', subtitle: 'Crime Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/d5iIlFn5s0ImszYzBPb8JPIfbXD.jpg' },
+            { title: 'The Dark Knight', subtitle: 'Superhero Epic', imageUrl: 'https://image.tmdb.org/t/p/w500/qJ2tW6WMUDux911r6m7haRef0WH.jpg' },
+            { title: 'Fight Club', subtitle: 'Psychological Thriller', imageUrl: 'https://image.tmdb.org/t/p/w500/pB8BM7pdSp6B6Ih7QZ4DrQ3PmJK.jpg' },
+            { title: 'Forrest Gump', subtitle: 'Drama Comedy', imageUrl: 'https://image.tmdb.org/t/p/w500/arw2vcBveWOVZr6pxd9XTd1TdQa.jpg' },
+            { title: 'The Godfather', subtitle: 'Crime Epic', imageUrl: 'https://image.tmdb.org/t/p/w500/3bhkrj58Vtu7enYsRolD1fZdja1.jpg' },
+            { title: 'Interstellar', subtitle: 'Space Adventure', imageUrl: 'https://image.tmdb.org/t/p/w500/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg' },
+            { title: 'The Lord of the Rings', subtitle: 'Fantasy Epic', imageUrl: 'https://image.tmdb.org/t/p/w500/6oom5QYQ2yQTMJIbnvbkBL9cHo6.jpg' },
+            { title: 'Titanic', subtitle: 'Romance Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/9xjZS2rlVxm8SFx8kPC3aIGCOYQ.jpg' },
+            { title: 'Avatar', subtitle: 'Sci-Fi Adventure', imageUrl: 'https://image.tmdb.org/t/p/w500/jRXYjXNq0Cs2TcJjLkki24MLp7u.jpg' },
+            { title: 'Gladiator', subtitle: 'Historical Epic', imageUrl: 'https://image.tmdb.org/t/p/w500/ty8TGRuvJLPUmAR1H1nRIsgwvim.jpg' },
+            { title: 'The Departed', subtitle: 'Crime Thriller', imageUrl: 'https://image.tmdb.org/t/p/w500/nT97ifVT2J1yMQme7XxZgHj8YlZ.jpg' },
+            { title: 'Whiplash', subtitle: 'Music Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/7fn624j5lj3xTme2SdLCyuhuaTE.jpg' },
+            { title: 'Parasite', subtitle: 'Thriller Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/7IiTTgloJzvGI1TAYymCfbfl3vT.jpg' },
+            { title: 'Mad Max: Fury Road', subtitle: 'Action Adventure', imageUrl: 'https://image.tmdb.org/t/p/w500/hA2ple9q4rMxK8tY9u9NJ9i3tUy.jpg' },
+            { title: 'Get Out', subtitle: 'Horror Thriller', imageUrl: 'https://image.tmdb.org/t/p/w500/tFXcEccSQMf3lfhfXKSU9iRBpa3.jpg' },
+            { title: 'Blade Runner 2049', subtitle: 'Sci-Fi Noir', imageUrl: 'https://image.tmdb.org/t/p/w500/gajva2L0rPYkEWj5KwOH9x5QeFZ.jpg' },
+            { title: 'The Grand Budapest Hotel', subtitle: 'Comedy Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/eWdyYQlau6ie2ZBacqkeXd9Qmfg.jpg' },
+            { title: 'Moonlight', subtitle: 'Coming-of-Age', imageUrl: 'https://image.tmdb.org/t/p/w500/qAwFbszz0kRyTuXmMeKQZCX3Q2O.jpg' },
+            { title: 'La La Land', subtitle: 'Musical Romance', imageUrl: 'https://image.tmdb.org/t/p/w500/uDO8zWDhfWwoFdKS4fzkUJt0Rf0.jpg' },
+            { title: 'The Revenant', subtitle: 'Survival Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/ji3ecJphATlVf2o7V0Z7f3n3jDL.jpg' },
+            { title: 'Dune', subtitle: 'Sci-Fi Epic', imageUrl: 'https://image.tmdb.org/t/p/w500/d5NXSklXo6qyuLZ6FhZgHv3Yq4h.jpg' },
+            { title: 'Everything Everywhere', subtitle: 'Multiverse Comedy', imageUrl: 'https://image.tmdb.org/t/p/w500/w3LxiVYdWWRYEVq5UUYQIufL4Po.jpg' },
+            { title: 'Top Gun: Maverick', subtitle: 'Action Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/62HCnUTziyWcpDaBO2i1DX17ljH.jpg' },
+            { title: 'The Batman', subtitle: 'Superhero Noir', imageUrl: 'https://image.tmdb.org/t/p/w500/b0PlSFdDwbyK0cf5xwxsplFas1o.jpg' },
+            { title: 'No Country for Old Men', subtitle: 'Crime Thriller', imageUrl: 'https://image.tmdb.org/t/p/w500/6Yn0cB7y8z3zZ6v3FHCRlGX7n3z.jpg' },
+            { title: 'There Will Be Blood', subtitle: 'Period Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/6Yn0cB7y8z3zZ6v3FHCRlGX7n3z.jpg' },
+            { title: 'The Social Network', subtitle: 'Biographical Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/n0ybibh2t5Mn4HZm4ift94sCVyS.jpg' },
+            { title: 'Black Swan', subtitle: 'Psychological Horror', imageUrl: 'https://image.tmdb.org/t/p/w500/r8JPGlsLg6H8Y9tCEPKvT6q1nT.jpg' },
+            { title: 'The Prestige', subtitle: 'Mystery Thriller', imageUrl: 'https://image.tmdb.org/t/p/w500/5MXyQfz8xUP3dIFPTubhTsbFY6N.jpg' },
+            { title: 'Memento', subtitle: 'Neo-Noir Thriller', imageUrl: 'https://image.tmdb.org/t/p/w500/yuNs09hvpHVU1cBTCAkYzGFV4y.jpg' },
+            { title: 'Eternal Sunshine', subtitle: 'Romantic Sci-Fi', imageUrl: 'https://image.tmdb.org/t/p/w500/5MwkWH9tYHv3mV9OdYTMR5qreJu.jpg' },
+            { title: 'The Big Lebowski', subtitle: 'Comedy Crime', imageUrl: 'https://image.tmdb.org/t/p/w500/aHaVjVoXeNanfwUwQ92SG7tosFM.jpg' },
+            { title: 'Goodfellas', subtitle: 'Crime Biography', imageUrl: 'https://image.tmdb.org/t/p/w500/aKuFiU82s5ISJpGZp7YkIr3kCUd.jpg' },
+            { title: 'Schindler\'s List', subtitle: 'Historical Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/sF1U4EUQS8YHUYjNl3pMGNIQyr0.jpg' },
+            { title: 'Saving Private Ryan', subtitle: 'War Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/uqx37cS8cpHg8U35f9U5IBlrCV3.jpg' },
+            { title: 'The Green Mile', subtitle: 'Fantasy Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/velWPhVMQeQKcxggNEV8q2g52iv.jpg' },
+            { title: 'Se7en', subtitle: 'Crime Thriller', imageUrl: 'https://image.tmdb.org/t/p/w500/69Sns8WoET6CfaYlIkHbla4l7nC.jpg' },
+            { title: 'The Silence of the Lambs', subtitle: 'Psychological Horror', imageUrl: 'https://image.tmdb.org/t/p/w500/uS9m8OBk1A8eM9I042bx8XXpqAq.jpg' },
+            { title: 'The Usual Suspects', subtitle: 'Crime Mystery', imageUrl: 'https://image.tmdb.org/t/p/w500/qgQVJb43tylzxsXl4W7Q2x8v8hN.jpg' },
+            { title: 'American Beauty', subtitle: 'Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/or1MP8BZIAjqWYxPd1RX9Kb3N9p.jpg' },
+            { title: 'The Sixth Sense', subtitle: 'Supernatural Thriller', imageUrl: 'https://image.tmdb.org/t/p/w500/ns4v6qIe7VC8Pr6D1kJXlOTWlyS.jpg' },
+            { title: 'The Truman Show', subtitle: 'Comedy Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/3E7KkvXQ7VqYqZ7L0Vt6qN3q3q3.jpg' },
+            { title: 'American History X', subtitle: 'Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/c2gsmSQ2Cqv8Hq3Rd38KnTilxJa.jpg' },
+            { title: 'The Pianist', subtitle: 'War Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/enFqJdH1QqJqJqJqJqJqJqJqJqJq.jpg' },
+            { title: 'Requiem for a Dream', subtitle: 'Psychological Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/nOd6vjEmzCT0k4VYjsA4jgaHb8A.jpg' },
+            { title: 'City of God', subtitle: 'Crime Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/k7eYdWvhYQyRQoJ2Y5XowlstvF6.jpg' },
+            { title: 'Oldboy', subtitle: 'Action Thriller', imageUrl: 'https://image.tmdb.org/t/p/w500/pWDtjs568ZfOTMbURQBYuT4wKlt.jpg' },
+            { title: 'Amélie', subtitle: 'Romantic Comedy', imageUrl: 'https://image.tmdb.org/t/p/w500/s2pt8Xh5JXlTqyG0vQjq8Y3q3q3.jpg' },
+            { title: 'The Shining', subtitle: 'Horror Classic', imageUrl: 'https://image.tmdb.org/t/p/w500/9fgh3NB1F3H4Kn1T2M6Lh2Z.jpg' },
+            { title: '2001: A Space Odyssey', subtitle: 'Sci-Fi Masterpiece', imageUrl: 'https://image.tmdb.org/t/p/w500/ve72VxNqjGM69Uky4WTo2bK6rfq.jpg' },
+            { title: 'Apocalypse Now', subtitle: 'War Epic', imageUrl: 'https://image.tmdb.org/t/p/w500/gQB8Y5cCy9H4uV5f5eJvkuG3.jpg' },
+            { title: 'Casablanca', subtitle: 'Romance Classic', imageUrl: 'https://image.tmdb.org/t/p/w500/5K7cOHo3pB6k8D5p3d2zJ.jpg' },
+            { title: 'Citizen Kane', subtitle: 'Drama Classic', imageUrl: 'https://image.tmdb.org/t/p/w500/sav0jxhqiH0bPr2vZFU0Kjt2nZL.jpg' },
+            { title: 'Vertigo', subtitle: 'Mystery Thriller', imageUrl: 'https://image.tmdb.org/t/p/w500/3TNHvj3Tjqjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Psycho', subtitle: 'Horror Classic', imageUrl: 'https://image.tmdb.org/t/p/w500/81d8oyEFgj7FlxJqSDXWr8JH8kV.jpg' },
+            { title: 'Rear Window', subtitle: 'Mystery Thriller', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'North by Northwest', subtitle: 'Spy Thriller', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'The Graduate', subtitle: 'Coming-of-Age', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'One Flew Over the Cuckoo\'s Nest', subtitle: 'Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Taxi Driver', subtitle: 'Crime Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/ekstpH614fwDX8DUln1a91OpZNB.jpg' },
+            { title: 'Raging Bull', subtitle: 'Biographical Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Full Metal Jacket', subtitle: 'War Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/j1E2d178Q2qvh0m0hqKNOVkKz.jpg' },
+            { title: 'The Thin Red Line', subtitle: 'War Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Dunkirk', subtitle: 'War Epic', imageUrl: 'https://image.tmdb.org/t/p/w500/ebSnODDg9lbsMIaWg2uAbjn7TO5.jpg' },
+            { title: '1917', subtitle: 'War Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/iZf0uY0XukZv0zBR5nRz9Y5f3.jpg' },
+            { title: 'The Shape of Water', subtitle: 'Fantasy Romance', imageUrl: 'https://image.tmdb.org/t/p/w500/k4FwHlMhuRR5BISY2Gm2QZHlHZQ.jpg' },
+            { title: 'Birdman', subtitle: 'Comedy Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/hU2sy8yt3b4yFmYFpVhJ5HZ9.jpg' },
+            { title: '12 Years a Slave', subtitle: 'Historical Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/xdANQijuNrBhAWai2rkFMnaY4oO.jpg' },
+            { title: 'Argo', subtitle: 'Thriller Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/yo1ege6s4iZbK1Tx8m7h5zHvx.jpg' },
+            { title: 'The Artist', subtitle: 'Silent Film', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'The King\'s Speech', subtitle: 'Historical Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/p1l9Kbg5qHZ2FfHlsFp4o2.jpg' },
+            { title: 'Slumdog Millionaire', subtitle: 'Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/be1Z2Q0FnLpz8q3q3q3q3q3q3q.jpg' },
+            { title: 'No Country for Old Men', subtitle: 'Crime Thriller', imageUrl: 'https://image.tmdb.org/t/p/w500/6Yn0cB7y8z3zZ6v3FHCRlGX7n3z.jpg' },
+            { title: 'The Departed', subtitle: 'Crime Thriller', imageUrl: 'https://image.tmdb.org/t/p/w500/nT97ifVT2J1yMQme7XxZgHj8YlZ.jpg' },
+            { title: 'Million Dollar Baby', subtitle: 'Sports Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Crash', subtitle: 'Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'The Lord of the Rings: Return', subtitle: 'Fantasy Epic', imageUrl: 'https://image.tmdb.org/t/p/w500/rCzpDGLbOoPwLjy3OAm6NQO2B.jpg' },
+            { title: 'A Beautiful Mind', subtitle: 'Biographical Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Shakespeare in Love', subtitle: 'Romantic Comedy', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'The English Patient', subtitle: 'Romance Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Braveheart', subtitle: 'Historical Epic', imageUrl: 'https://image.tmdb.org/t/p/w500/or1MP8BZIAjqWYxPd1RX9Kb3N9p.jpg' },
+            { title: 'Unforgiven', subtitle: 'Western Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Dances with Wolves', subtitle: 'Western Epic', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Driving Miss Daisy', subtitle: 'Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Rain Man', subtitle: 'Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'The Last Emperor', subtitle: 'Historical Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Out of Africa', subtitle: 'Romance Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Amadeus', subtitle: 'Biographical Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Terms of Endearment', subtitle: 'Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Gandhi', subtitle: 'Biographical Epic', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Chariots of Fire', subtitle: 'Sports Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Ordinary People', subtitle: 'Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Kramer vs. Kramer', subtitle: 'Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Annie Hall', subtitle: 'Romantic Comedy', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Rocky', subtitle: 'Sports Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'The Godfather Part II', subtitle: 'Crime Epic', imageUrl: 'https://image.tmdb.org/t/p/w500/bVq65huQ8vHDd1a4Z37VuyOx5OJ.jpg' },
+            { title: 'The Sting', subtitle: 'Crime Comedy', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'The French Connection', subtitle: 'Crime Thriller', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Patton', subtitle: 'War Biography', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Midnight Cowboy', subtitle: 'Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Oliver!', subtitle: 'Musical', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'In the Heat of the Night', subtitle: 'Crime Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'A Man for All Seasons', subtitle: 'Historical Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'The Sound of Music', subtitle: 'Musical', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'My Fair Lady', subtitle: 'Musical', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Tom Jones', subtitle: 'Comedy', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Lawrence of Arabia', subtitle: 'Historical Epic', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'West Side Story', subtitle: 'Musical', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'The Apartment', subtitle: 'Comedy Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjq.jpg' },
+            { title: 'Ben-Hur', subtitle: 'Historical Epic', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Gigi', subtitle: 'Musical', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'The Bridge on the River Kwai', subtitle: 'War Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Around the World in 80 Days', subtitle: 'Adventure Comedy', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Marty', subtitle: 'Romance Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'On the Waterfront', subtitle: 'Crime Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'From Here to Eternity', subtitle: 'War Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'The Greatest Show on Earth', subtitle: 'Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'An American in Paris', subtitle: 'Musical', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'All About Eve', subtitle: 'Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Hamlet', subtitle: 'Shakespeare Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Gentleman\'s Agreement', subtitle: 'Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'The Best Years of Our Lives', subtitle: 'War Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'The Lost Weekend', subtitle: 'Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Going My Way', subtitle: 'Musical Comedy', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Mrs. Miniver', subtitle: 'War Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'How Green Was My Valley', subtitle: 'Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Rebecca', subtitle: 'Mystery Thriller', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Gone with the Wind', subtitle: 'Historical Romance', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'You Can\'t Take It with You', subtitle: 'Comedy', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'The Life of Emile Zola', subtitle: 'Biographical Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'The Great Ziegfeld', subtitle: 'Musical Biography', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Mutiny on the Bounty', subtitle: 'Adventure Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'It Happened One Night', subtitle: 'Romantic Comedy', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Cavalcade', subtitle: 'Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Grand Hotel', subtitle: 'Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Cimarron', subtitle: 'Western', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'All Quiet on the Western Front', subtitle: 'War Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'The Broadway Melody', subtitle: 'Musical', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' },
+            { title: 'Wings', subtitle: 'War Drama', imageUrl: 'https://image.tmdb.org/t/p/w500/qitn9c8qjqjqjqjqjqjqjqjq.jpg' }
+        ];
+
+        // Museums with images
+        const museums = [
+            { title: 'Metropolitan Museum', subtitle: 'Art & History', icon: '🏛️', imageUrl: 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=500&h=500&fit=crop' },
+            { title: 'Natural History Museum', subtitle: 'Science & Nature', icon: '🦕', imageUrl: 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=500&h=500&fit=crop' },
+            { title: 'Modern Art Gallery', subtitle: 'Contemporary Works', icon: '🎨', imageUrl: 'https://images.unsplash.com/photo-1541961017774-22349e4a1262?w=500&h=500&fit=crop' },
+            { title: 'Louvre Museum', subtitle: 'Classical Art', icon: '🖼️', imageUrl: 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=500&h=500&fit=crop' },
+            { title: 'Guggenheim Museum', subtitle: 'Modern Art', icon: '🏛️', imageUrl: 'https://images.unsplash.com/photo-1541961017774-22349e4a1262?w=500&h=500&fit=crop' },
+            { title: 'British Museum', subtitle: 'World History', icon: '🏺', imageUrl: 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=500&h=500&fit=crop' },
+            { title: 'Smithsonian', subtitle: 'Science & Culture', icon: '🔬', imageUrl: 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=500&h=500&fit=crop' },
+            { title: 'Tate Modern', subtitle: 'Contemporary Art', icon: '🎨', imageUrl: 'https://images.unsplash.com/photo-1541961017774-22349e4a1262?w=500&h=500&fit=crop' },
+            { title: 'MOMA', subtitle: 'Modern Art', icon: '🖼️', imageUrl: 'https://images.unsplash.com/photo-1541961017774-22349e4a1262?w=500&h=500&fit=crop' },
+            { title: 'Hermitage Museum', subtitle: 'Russian Art', icon: '🏛️', imageUrl: 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=500&h=500&fit=crop' }
+        ];
+
+        // Concert Posters with images
+        const concerts = [
+            { title: 'Jazz Night', subtitle: 'Blue Note Sessions', icon: '🎷', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Rock Concert', subtitle: 'Summer Festival', icon: '🎸', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Classical Symphony', subtitle: 'Philharmonic Orchestra', icon: '🎻', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Blues Festival', subtitle: 'Delta Blues', icon: '🎵', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Electronic Music', subtitle: 'EDM Festival', icon: '🎧', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Folk Music Night', subtitle: 'Acoustic Sessions', icon: '🎤', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Opera Gala', subtitle: 'Grand Opera House', icon: '🎼', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Hip Hop Show', subtitle: 'Urban Beats', icon: '🎤', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Country Music', subtitle: 'Nashville Nights', icon: '🎸', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Reggae Festival', subtitle: 'Island Vibes', icon: '🎵', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            // Additional 100 music events
+            { title: 'Jazz Festival', subtitle: 'New Orleans Style', icon: '🎷', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Rock Festival', subtitle: 'Coachella', icon: '🎸', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Classical Concert', subtitle: 'Beethoven Symphony', icon: '🎻', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Blues Jam', subtitle: 'Chicago Blues', icon: '🎵', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'EDM Night', subtitle: 'Ultra Music Festival', icon: '🎧', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Folk Festival', subtitle: 'Woodstock Revival', icon: '🎤', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Opera Performance', subtitle: 'La Traviata', icon: '🎼', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Rap Battle', subtitle: 'Underground Hip Hop', icon: '🎤', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Country Fair', subtitle: 'Bluegrass Festival', icon: '🎸', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Reggae Night', subtitle: 'Bob Marley Tribute', icon: '🎵', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Swing Dance', subtitle: 'Big Band Era', icon: '🎷', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Metal Concert', subtitle: 'Heavy Metal Show', icon: '🎸', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Chamber Music', subtitle: 'String Quartet', icon: '🎻', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Soul Music', subtitle: 'Motown Revival', icon: '🎵', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Techno Party', subtitle: 'Berlin Underground', icon: '🎧', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Bluegrass', subtitle: 'Appalachian Music', icon: '🎤', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Baroque Music', subtitle: 'Bach & Handel', icon: '🎼', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Trap Music', subtitle: 'Atlanta Beats', icon: '🎤', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Western Swing', subtitle: 'Texas Style', icon: '🎸', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Ska Festival', subtitle: 'Jamaican Ska', icon: '🎵', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Bebop Jazz', subtitle: 'Charlie Parker Tribute', icon: '🎷', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Punk Rock', subtitle: 'DIY Show', icon: '🎸', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Romantic Era', subtitle: 'Chopin & Liszt', icon: '🎻', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'R&B Night', subtitle: 'Smooth R&B', icon: '🎵', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'House Music', subtitle: 'Chicago House', icon: '🎧', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Celtic Music', subtitle: 'Irish Folk', icon: '🎤', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Wagner Opera', subtitle: 'Ring Cycle', icon: '🎼', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Drill Music', subtitle: 'UK Drill', icon: '🎤', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Honky Tonk', subtitle: 'Nashville Bar', icon: '🎸', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Dancehall', subtitle: 'Jamaican Dancehall', icon: '🎵', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Cool Jazz', subtitle: 'Miles Davis Style', icon: '🎷', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Grunge Show', subtitle: '90s Alternative', icon: '🎸', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Impressionist', subtitle: 'Debussy & Ravel', icon: '🎻', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Gospel Music', subtitle: 'Church Choir', icon: '🎵', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Trance Party', subtitle: 'Psytrance Festival', icon: '🎧', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Flamenco', subtitle: 'Spanish Guitar', icon: '🎤', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Verdi Opera', subtitle: 'Aida Performance', icon: '🎼', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Afrobeat', subtitle: 'Fela Kuti Tribute', icon: '🎤', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Outlaw Country', subtitle: 'Willie Nelson Style', icon: '🎸', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Dub Music', subtitle: 'King Tubby Style', icon: '🎵', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Free Jazz', subtitle: 'Ornette Coleman', icon: '🎷', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Indie Rock', subtitle: 'Alternative Music', icon: '🎸', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Minimalist', subtitle: 'Philip Glass', icon: '🎻', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Funk Night', subtitle: 'James Brown Tribute', icon: '🎵', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Dubstep', subtitle: 'Bass Music', icon: '🎧', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Klezmer', subtitle: 'Jewish Folk Music', icon: '🎤', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Puccini Opera', subtitle: 'Madama Butterfly', icon: '🎼', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Trap Soul', subtitle: 'Bryson Tiller Style', icon: '🎤', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Alt Country', subtitle: 'Wilco Style', icon: '🎸', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Rocksteady', subtitle: 'Jamaican Rocksteady', icon: '🎵', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Latin Jazz', subtitle: 'Tito Puente Style', icon: '🎷', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Post Rock', subtitle: 'Instrumental Rock', icon: '🎸', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Modern Classical', subtitle: 'John Adams', icon: '🎻', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Neo Soul', subtitle: 'D\'Angelo Style', icon: '🎵', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Ambient Music', subtitle: 'Brian Eno Style', icon: '🎧', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Gypsy Jazz', subtitle: 'Django Reinhardt', icon: '🎤', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Mozart Opera', subtitle: 'The Magic Flute', icon: '🎼', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Mumble Rap', subtitle: 'SoundCloud Era', icon: '🎤', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Progressive Country', subtitle: 'Gram Parsons', icon: '🎸', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Lovers Rock', subtitle: 'Romantic Reggae', icon: '🎵', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Smooth Jazz', subtitle: 'Kenny G Style', icon: '🎷', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Shoegaze', subtitle: 'My Bloody Valentine', icon: '🎸', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Contemporary', subtitle: 'John Cage', icon: '🎻', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Disco Night', subtitle: 'Saturday Night Fever', icon: '🎵', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Hardstyle', subtitle: 'Hard Dance Music', icon: '🎧', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Bossa Nova', subtitle: 'Brazilian Jazz', icon: '🎤', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Rossini Opera', subtitle: 'The Barber of Seville', icon: '🎼', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Cloud Rap', subtitle: 'Lil Peep Style', icon: '🎤', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Red Dirt', subtitle: 'Texas Country', icon: '🎸', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Roots Reggae', subtitle: 'Bob Marley Roots', icon: '🎵', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Fusion Jazz', subtitle: 'Weather Report', icon: '🎷', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Noise Rock', subtitle: 'Sonic Youth', icon: '🎸', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Serialism', subtitle: 'Schoenberg', icon: '🎻', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'New Jack Swing', subtitle: '90s R&B', icon: '🎵', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Progressive House', subtitle: 'Deadmau5 Style', icon: '🎧', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Tango Night', subtitle: 'Argentine Tango', icon: '🎤', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Donizetti Opera', subtitle: 'Lucia di Lammermoor', icon: '🎼', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Emo Rap', subtitle: 'XXXTentacion Style', icon: '🎤', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Americana', subtitle: 'Folk & Country Blend', icon: '🎸', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Dub Poetry', subtitle: 'Spoken Word Reggae', icon: '🎵', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Modal Jazz', subtitle: 'Miles Davis Kind of Blue', icon: '🎷', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Math Rock', subtitle: 'Complex Time Signatures', icon: '🎸', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Neoclassical', subtitle: 'Ludovico Einaudi', icon: '🎻', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Quiet Storm', subtitle: 'Smooth R&B', icon: '🎵', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Future Bass', subtitle: 'Electronic Pop', icon: '🎧', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Samba', subtitle: 'Brazilian Carnival', icon: '🎤', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Bellini Opera', subtitle: 'Norma', icon: '🎼', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'SoundCloud Rap', subtitle: 'Lil Uzi Vert', icon: '🎤', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Texas Country', subtitle: 'Pat Green Style', icon: '🎸', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Nyabinghi', subtitle: 'Rastafarian Drumming', icon: '🎵', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Hard Bop', subtitle: 'Art Blakey', icon: '🎷', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Post Punk', subtitle: 'Joy Division', icon: '🎸', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Tonal Music', subtitle: 'Traditional Harmony', icon: '🎻', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Quiet Storm', subtitle: 'Late Night R&B', icon: '🎵', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Big Room', subtitle: 'Festival EDM', icon: '🎧', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Salsa', subtitle: 'Latin Dance Music', icon: '🎤', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Strauss Opera', subtitle: 'Der Rosenkavalier', icon: '🎼', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Melodic Rap', subtitle: 'Lil Baby Style', icon: '🎤', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Bakersfield Sound', subtitle: 'Buck Owens', icon: '🎸', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' },
+            { title: 'Rockers', subtitle: 'Reggae Rockers', icon: '🎵', imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=500&h=500&fit=crop' }
+        ];
+
+        // Theatre Posters with images
+        const theatres = [
+            { title: 'Hamlet', subtitle: 'Shakespeare Classic', icon: '🎭', imageUrl: 'https://images.unsplash.com/photo-1503095396549-807759245b35?w=500&h=500&fit=crop' },
+            { title: 'The Phantom', subtitle: 'Musical Theatre', icon: '🎪', imageUrl: 'https://images.unsplash.com/photo-1514306191717-452ec28c7814?w=500&h=500&fit=crop' },
+            { title: 'Death of a Salesman', subtitle: 'Drama Production', icon: '🎭', imageUrl: 'https://images.unsplash.com/photo-1503095396549-807759245b35?w=500&h=500&fit=crop' },
+            { title: 'Romeo and Juliet', subtitle: 'Shakespeare Romance', icon: '🎭', imageUrl: 'https://images.unsplash.com/photo-1503095396549-807759245b35?w=500&h=500&fit=crop' },
+            { title: 'Les Misérables', subtitle: 'Musical Drama', icon: '🎪', imageUrl: 'https://images.unsplash.com/photo-1514306191717-452ec28c7814?w=500&h=500&fit=crop' },
+            { title: 'The Lion King', subtitle: 'Musical Spectacle', icon: '🦁', imageUrl: 'https://images.unsplash.com/photo-1514306191717-452ec28c7814?w=500&h=500&fit=crop' },
+            { title: 'Wicked', subtitle: 'Musical Fantasy', icon: '🧙', imageUrl: 'https://images.unsplash.com/photo-1514306191717-452ec28c7814?w=500&h=500&fit=crop' },
+            { title: 'Macbeth', subtitle: 'Shakespeare Tragedy', icon: '🎭', imageUrl: 'https://images.unsplash.com/photo-1503095396549-807759245b35?w=500&h=500&fit=crop' },
+            { title: 'A Streetcar Named Desire', subtitle: 'Drama Classic', icon: '🎭', imageUrl: 'https://images.unsplash.com/photo-1503095396549-807759245b35?w=500&h=500&fit=crop' },
+            { title: 'The Book of Mormon', subtitle: 'Musical Comedy', icon: '📖', imageUrl: 'https://images.unsplash.com/photo-1514306191717-452ec28c7814?w=500&h=500&fit=crop' }
+        ];
+
+        // Kids Amusements with images
+        const kids = [
+            { title: 'Amusement Park', subtitle: 'Roller Coasters & Rides', icon: '🎢', imageUrl: 'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?w=500&h=500&fit=crop' },
+            { title: 'Science Center', subtitle: 'Interactive Exhibits', icon: '🔬', imageUrl: 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=500&h=500&fit=crop' },
+            { title: 'Zoo Adventure', subtitle: 'Wildlife & Animals', icon: '🦁', imageUrl: 'https://images.unsplash.com/photo-1541781774459-bb2af2f05b55?w=500&h=500&fit=crop' },
+            { title: 'Aquarium', subtitle: 'Marine Life', icon: '🐠', imageUrl: 'https://images.unsplash.com/photo-1541781774459-bb2af2f05b55?w=500&h=500&fit=crop' },
+            { title: 'Children\'s Museum', subtitle: 'Hands-On Learning', icon: '🧒', imageUrl: 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=500&h=500&fit=crop' },
+            { title: 'Theme Park', subtitle: 'Family Fun', icon: '🎡', imageUrl: 'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?w=500&h=500&fit=crop' },
+            { title: 'Water Park', subtitle: 'Splash & Slide', icon: '💦', imageUrl: 'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?w=500&h=500&fit=crop' },
+            { title: 'Petting Zoo', subtitle: 'Farm Animals', icon: '🐑', imageUrl: 'https://images.unsplash.com/photo-1541781774459-bb2af2f05b55?w=500&h=500&fit=crop' },
+            { title: 'Butterfly Garden', subtitle: 'Tropical Wings', icon: '🦋', imageUrl: 'https://images.unsplash.com/photo-1541781774459-bb2af2f05b55?w=500&h=500&fit=crop' },
+            { title: 'Adventure Playground', subtitle: 'Climbing & Exploring', icon: '🧗', imageUrl: 'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?w=500&h=500&fit=crop' }
+        ];
+
+        // Workshops with images
+        const workshops = [
+            { title: 'Pottery Workshop', subtitle: 'Clay & Ceramics', icon: '🏺', imageUrl: 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=500&h=500&fit=crop' },
+            { title: 'Cooking Class', subtitle: 'Culinary Skills', icon: '👨‍🍳', imageUrl: 'https://images.unsplash.com/photo-1556910103-1c02745aae4d?w=500&h=500&fit=crop' },
+            { title: 'Photography Workshop', subtitle: 'Digital & Film', icon: '📷', imageUrl: 'https://images.unsplash.com/photo-1606983340126-99ab4feaa64a?w=500&h=500&fit=crop' },
+            { title: 'Woodworking', subtitle: 'Carpentry & Design', icon: '🪚', imageUrl: 'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=500&h=500&fit=crop' },
+            { title: 'Painting Workshop', subtitle: 'Acrylic & Watercolor', icon: '🎨', imageUrl: 'https://images.unsplash.com/photo-1541961017774-22349e4a1262?w=500&h=500&fit=crop' },
+            { title: 'Writing Workshop', subtitle: 'Creative Writing', icon: '✍️', imageUrl: 'https://images.unsplash.com/photo-1455390582262-044cdead277a?w=500&h=500&fit=crop' },
+            { title: 'Jewelry Making', subtitle: 'Handcrafted Accessories', icon: '💍', imageUrl: 'https://images.unsplash.com/photo-1515562141207-7a88fb7ce338?w=500&h=500&fit=crop' },
+            { title: 'Glassblowing', subtitle: 'Artisan Craft', icon: '🔥', imageUrl: 'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=500&h=500&fit=crop' },
+            { title: 'Textile Design', subtitle: 'Fabric & Patterns', icon: '🧵', imageUrl: 'https://images.unsplash.com/photo-1541961017774-22349e4a1262?w=500&h=500&fit=crop' },
+            { title: 'Sculpture Workshop', subtitle: '3D Art Forms', icon: '🗿', imageUrl: 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=500&h=500&fit=crop' },
+            { title: 'Printmaking', subtitle: 'Etching & Lithography', icon: '🖨️', imageUrl: 'https://images.unsplash.com/photo-1541961017774-22349e4a1262?w=500&h=500&fit=crop' },
+            { title: 'Baking Workshop', subtitle: 'Pastry & Bread', icon: '🥖', imageUrl: 'https://images.unsplash.com/photo-1556910103-1c02745aae4d?w=500&h=500&fit=crop' },
+            { title: 'Calligraphy', subtitle: 'Beautiful Handwriting', icon: '✒️', imageUrl: 'https://images.unsplash.com/photo-1455390582262-044cdead277a?w=500&h=500&fit=crop' },
+            { title: 'Leatherworking', subtitle: 'Craft & Design', icon: '👞', imageUrl: 'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=500&h=500&fit=crop' },
+            { title: 'Candle Making', subtitle: 'Aromatherapy Crafts', icon: '🕯️', imageUrl: 'https://images.unsplash.com/photo-1515562141207-7a88fb7ce338?w=500&h=500&fit=crop' }
+        ];
+
+        // Sports Events with images
+        const sports = [
+            { title: 'Basketball Game', subtitle: 'NBA Match', icon: '🏀', imageUrl: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=500&h=500&fit=crop' },
+            { title: 'Soccer Match', subtitle: 'Premier League', icon: '⚽', imageUrl: 'https://images.unsplash.com/photo-1431324155629-1a6deb1e8ef6?w=500&h=500&fit=crop' },
+            { title: 'Tennis Tournament', subtitle: 'Grand Slam', icon: '🎾', imageUrl: 'https://images.unsplash.com/photo-1534158914592-062992fbe900?w=500&h=500&fit=crop' },
+            { title: 'Baseball Game', subtitle: 'MLB Series', icon: '⚾', imageUrl: 'https://images.unsplash.com/photo-1566577739112-5180d4ba939c?w=500&h=500&fit=crop' },
+            { title: 'Swimming Competition', subtitle: 'Olympic Trials', icon: '🏊', imageUrl: 'https://images.unsplash.com/photo-1530549387789-4c1017266635?w=500&h=500&fit=crop' },
+            { title: 'Marathon', subtitle: 'City Marathon', icon: '🏃', imageUrl: 'https://images.unsplash.com/photo-1571008887538-b36bb32f4571?w=500&h=500&fit=crop' },
+            { title: 'Cycling Race', subtitle: 'Tour de France', icon: '🚴', imageUrl: 'https://images.unsplash.com/photo-1558618047-3c8c76ca7d13?w=500&h=500&fit=crop' },
+            { title: 'Football Game', subtitle: 'NFL Championship', icon: '🏈', imageUrl: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=500&h=500&fit=crop' },
+            { title: 'Hockey Match', subtitle: 'NHL Playoffs', icon: '🏒', imageUrl: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=500&h=500&fit=crop' },
+            { title: 'Golf Tournament', subtitle: 'Masters Championship', icon: '⛳', imageUrl: 'https://images.unsplash.com/photo-1534158914592-062992fbe900?w=500&h=500&fit=crop' },
+            { title: 'Boxing Match', subtitle: 'Heavyweight Title', icon: '🥊', imageUrl: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=500&h=500&fit=crop' },
+            { title: 'Volleyball Tournament', subtitle: 'Beach Volleyball', icon: '🏐', imageUrl: 'https://images.unsplash.com/photo-1431324155629-1a6deb1e8ef6?w=500&h=500&fit=crop' },
+            { title: 'Rugby Match', subtitle: 'International Cup', icon: '🏉', imageUrl: 'https://images.unsplash.com/photo-1431324155629-1a6deb1e8ef6?w=500&h=500&fit=crop' },
+            { title: 'Cricket Match', subtitle: 'Test Series', icon: '🏏', imageUrl: 'https://images.unsplash.com/photo-1534158914592-062992fbe900?w=500&h=500&fit=crop' },
+            { title: 'Formula 1 Race', subtitle: 'Grand Prix', icon: '🏎️', imageUrl: 'https://images.unsplash.com/photo-1558618047-3c8c76ca7d13?w=500&h=500&fit=crop' },
+            // Additional 100 sporting events
+            { title: 'Basketball Finals', subtitle: 'Championship Game', icon: '🏀', imageUrl: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=500&h=500&fit=crop' },
+            { title: 'Soccer World Cup', subtitle: 'International Final', icon: '⚽', imageUrl: 'https://images.unsplash.com/photo-1431324155629-1a6deb1e8ef6?w=500&h=500&fit=crop' },
+            { title: 'Wimbledon', subtitle: 'Tennis Championship', icon: '🎾', imageUrl: 'https://images.unsplash.com/photo-1534158914592-062992fbe900?w=500&h=500&fit=crop' },
+            { title: 'World Series', subtitle: 'Baseball Championship', icon: '⚾', imageUrl: 'https://images.unsplash.com/photo-1566577739112-5180d4ba939c?w=500&h=500&fit=crop' },
+            { title: 'Olympic Swimming', subtitle: 'Gold Medal Race', icon: '🏊', imageUrl: 'https://images.unsplash.com/photo-1530549387789-4c1017266635?w=500&h=500&fit=crop' },
+            { title: 'Boston Marathon', subtitle: 'Historic Race', icon: '🏃', imageUrl: 'https://images.unsplash.com/photo-1571008887538-b36bb32f4571?w=500&h=500&fit=crop' },
+            { title: 'Tour de France', subtitle: 'Mountain Stage', icon: '🚴', imageUrl: 'https://images.unsplash.com/photo-1558618047-3c8c76ca7d13?w=500&h=500&fit=crop' },
+            { title: 'Super Bowl', subtitle: 'NFL Final', icon: '🏈', imageUrl: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=500&h=500&fit=crop' },
+            { title: 'Stanley Cup', subtitle: 'NHL Finals', icon: '🏒', imageUrl: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=500&h=500&fit=crop' },
+            { title: 'US Open Golf', subtitle: 'Major Championship', icon: '⛳', imageUrl: 'https://images.unsplash.com/photo-1534158914592-062992fbe900?w=500&h=500&fit=crop' },
+            { title: 'Heavyweight Boxing', subtitle: 'Title Fight', icon: '🥊', imageUrl: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=500&h=500&fit=crop' },
+            { title: 'Beach Volleyball', subtitle: 'Olympic Qualifier', icon: '🏐', imageUrl: 'https://images.unsplash.com/photo-1431324155629-1a6deb1e8ef6?w=500&h=500&fit=crop' },
+            { title: 'Rugby World Cup', subtitle: 'Championship Final', icon: '🏉', imageUrl: 'https://images.unsplash.com/photo-1431324155629-1a6deb1e8ef6?w=500&h=500&fit=crop' },
+            { title: 'Cricket World Cup', subtitle: 'ODI Final', icon: '🏏', imageUrl: 'https://images.unsplash.com/photo-1534158914592-062992fbe900?w=500&h=500&fit=crop' },
+            { title: 'Monaco Grand Prix', subtitle: 'F1 Championship', icon: '🏎️', imageUrl: 'https://images.unsplash.com/photo-1558618047-3c8c76ca7d13?w=500&h=500&fit=crop' },
+            { title: 'Track & Field', subtitle: 'Olympic Trials', icon: '🏃', imageUrl: 'https://images.unsplash.com/photo-1571008887538-b36bb32f4571?w=500&h=500&fit=crop' },
+            { title: 'Skiing Championship', subtitle: 'Alpine Racing', icon: '⛷️', imageUrl: 'https://images.unsplash.com/photo-1551524164-6cf77f2553b6?w=500&h=500&fit=crop' },
+            { title: 'Snowboarding', subtitle: 'Halfpipe Competition', icon: '🏂', imageUrl: 'https://images.unsplash.com/photo-1551524164-6cf77f2553b6?w=500&h=500&fit=crop' },
+            { title: 'Ice Skating', subtitle: 'Figure Skating', icon: '⛸️', imageUrl: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=500&h=500&fit=crop' },
+            { title: 'Surfing Competition', subtitle: 'Big Wave Challenge', icon: '🏄', imageUrl: 'https://images.unsplash.com/photo-1502680390469-be75c86b636f?w=500&h=500&fit=crop' },
+            { title: 'Sailing Regatta', subtitle: 'Yacht Racing', icon: '⛵', imageUrl: 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?w=500&h=500&fit=crop' },
+            { title: 'Rowing Championship', subtitle: 'Crew Racing', icon: '🚣', imageUrl: 'https://images.unsplash.com/photo-1558618047-3c8c76ca7d13?w=500&h=500&fit=crop' },
+            { title: 'Triathlon', subtitle: 'Ironman Competition', icon: '🏊', imageUrl: 'https://images.unsplash.com/photo-1530549387789-4c1017266635?w=500&h=500&fit=crop' },
+            { title: 'Ultramarathon', subtitle: '100 Mile Race', icon: '🏃', imageUrl: 'https://images.unsplash.com/photo-1571008887538-b36bb32f4571?w=500&h=500&fit=crop' },
+            { title: 'Mountain Biking', subtitle: 'Downhill Racing', icon: '🚵', imageUrl: 'https://images.unsplash.com/photo-1558618047-3c8c76ca7d13?w=500&h=500&fit=crop' },
+            { title: 'BMX Racing', subtitle: 'Extreme Sports', icon: '🚴', imageUrl: 'https://images.unsplash.com/photo-1558618047-3c8c76ca7d13?w=500&h=500&fit=crop' },
+            { title: 'Motocross', subtitle: 'Dirt Bike Racing', icon: '🏍️', imageUrl: 'https://images.unsplash.com/photo-1558618047-3c8c76ca7d13?w=500&h=500&fit=crop' },
+            { title: 'Rally Racing', subtitle: 'Off-Road Challenge', icon: '🏎️', imageUrl: 'https://images.unsplash.com/photo-1558618047-3c8c76ca7d13?w=500&h=500&fit=crop' },
+            { title: 'Diving Competition', subtitle: 'Platform Diving', icon: '🤿', imageUrl: 'https://images.unsplash.com/photo-1530549387789-4c1017266635?w=500&h=500&fit=crop' },
+            { title: 'Water Polo', subtitle: 'Aquatic Sports', icon: '🤽', imageUrl: 'https://images.unsplash.com/photo-1530549387789-4c1017266635?w=500&h=500&fit=crop' },
+            { title: 'Synchronized Swimming', subtitle: 'Team Competition', icon: '🏊', imageUrl: 'https://images.unsplash.com/photo-1530549387789-4c1017266635?w=500&h=500&fit=crop' },
+            { title: 'Wrestling Championship', subtitle: 'Freestyle Match', icon: '🤼', imageUrl: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=500&h=500&fit=crop' },
+            { title: 'Judo Tournament', subtitle: 'Martial Arts', icon: '🥋', imageUrl: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=500&h=500&fit=crop' },
+            { title: 'Karate Championship', subtitle: 'Kata & Kumite', icon: '🥋', imageUrl: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=500&h=500&fit=crop' },
+            { title: 'Taekwondo', subtitle: 'Olympic Qualifier', icon: '🥋', imageUrl: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=500&h=500&fit=crop' },
+            { title: 'Fencing Tournament', subtitle: 'Épée & Foil', icon: '🤺', imageUrl: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=500&h=500&fit=crop' },
+            { title: 'Archery Competition', subtitle: 'Target Shooting', icon: '🏹', imageUrl: 'https://images.unsplash.com/photo-1534158914592-062992fbe900?w=500&h=500&fit=crop' },
+            { title: 'Shooting Sports', subtitle: 'Precision Target', icon: '🎯', imageUrl: 'https://images.unsplash.com/photo-1534158914592-062992fbe900?w=500&h=500&fit=crop' },
+            { title: 'Weightlifting', subtitle: 'Olympic Lifting', icon: '🏋️', imageUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=500&h=500&fit=crop' },
+            { title: 'Powerlifting', subtitle: 'Strength Competition', icon: '🏋️', imageUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=500&h=500&fit=crop' },
+            { title: 'CrossFit Games', subtitle: 'Fitness Championship', icon: '💪', imageUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=500&h=500&fit=crop' },
+            { title: 'Gymnastics', subtitle: 'Artistic Competition', icon: '🤸', imageUrl: 'https://images.unsplash.com/photo-1518611012118-696072aa579a?w=500&h=500&fit=crop' },
+            { title: 'Rhythmic Gymnastics', subtitle: 'Ribbon & Hoop', icon: '🤸', imageUrl: 'https://images.unsplash.com/photo-1518611012118-696072aa579a?w=500&h=500&fit=crop' },
+            { title: 'Trampoline', subtitle: 'Acrobatic Competition', icon: '🤸', imageUrl: 'https://images.unsplash.com/photo-1518611012118-696072aa579a?w=500&h=500&fit=crop' },
+            { title: 'Pole Vault', subtitle: 'Track & Field', icon: '🏃', imageUrl: 'https://images.unsplash.com/photo-1571008887538-b36bb32f4571?w=500&h=500&fit=crop' },
+            { title: 'High Jump', subtitle: 'Athletics Competition', icon: '🏃', imageUrl: 'https://images.unsplash.com/photo-1571008887538-b36bb32f4571?w=500&h=500&fit=crop' },
+            { title: 'Long Jump', subtitle: 'Track & Field', icon: '🏃', imageUrl: 'https://images.unsplash.com/photo-1571008887538-b36bb32f4571?w=500&h=500&fit=crop' },
+            { title: 'Shot Put', subtitle: 'Field Event', icon: '🏃', imageUrl: 'https://images.unsplash.com/photo-1571008887538-b36bb32f4571?w=500&h=500&fit=crop' },
+            { title: 'Discus Throw', subtitle: 'Olympic Event', icon: '🏃', imageUrl: 'https://images.unsplash.com/photo-1571008887538-b36bb32f4571?w=500&h=500&fit=crop' },
+            { title: 'Javelin Throw', subtitle: 'Track & Field', icon: '🏃', imageUrl: 'https://images.unsplash.com/photo-1571008887538-b36bb32f4571?w=500&h=500&fit=crop' },
+            { title: 'Hammer Throw', subtitle: 'Field Competition', icon: '🏃', imageUrl: 'https://images.unsplash.com/photo-1571008887538-b36bb32f4571?w=500&h=500&fit=crop' },
+            { title: 'Decathlon', subtitle: '10 Event Challenge', icon: '🏃', imageUrl: 'https://images.unsplash.com/photo-1571008887538-b36bb32f4571?w=500&h=500&fit=crop' },
+            { title: 'Heptathlon', subtitle: '7 Event Competition', icon: '🏃', imageUrl: 'https://images.unsplash.com/photo-1571008887538-b36bb32f4571?w=500&h=500&fit=crop' },
+            { title: 'Relay Race', subtitle: '4x100 Meter', icon: '🏃', imageUrl: 'https://images.unsplash.com/photo-1571008887538-b36bb32f4571?w=500&h=500&fit=crop' },
+            { title: 'Hurdles', subtitle: 'Track Racing', icon: '🏃', imageUrl: 'https://images.unsplash.com/photo-1571008887538-b36bb32f4571?w=500&h=500&fit=crop' },
+            { title: 'Steeplechase', subtitle: 'Barrier Race', icon: '🏃', imageUrl: 'https://images.unsplash.com/photo-1571008887538-b36bb32f4571?w=500&h=500&fit=crop' },
+            { title: 'Race Walking', subtitle: '20km Competition', icon: '🚶', imageUrl: 'https://images.unsplash.com/photo-1571008887538-b36bb32f4571?w=500&h=500&fit=crop' },
+            { title: 'Badminton', subtitle: 'Olympic Tournament', icon: '🏸', imageUrl: 'https://images.unsplash.com/photo-1534158914592-062992fbe900?w=500&h=500&fit=crop' },
+            { title: 'Table Tennis', subtitle: 'Ping Pong Championship', icon: '🏓', imageUrl: 'https://images.unsplash.com/photo-1534158914592-062992fbe900?w=500&h=500&fit=crop' },
+            { title: 'Squash Tournament', subtitle: 'Racquet Sports', icon: '🎾', imageUrl: 'https://images.unsplash.com/photo-1534158914592-062992fbe900?w=500&h=500&fit=crop' },
+            { title: 'Racquetball', subtitle: 'Indoor Competition', icon: '🎾', imageUrl: 'https://images.unsplash.com/photo-1534158914592-062992fbe900?w=500&h=500&fit=crop' },
+            { title: 'Handball', subtitle: 'Team Sport', icon: '🤾', imageUrl: 'https://images.unsplash.com/photo-1431324155629-1a6deb1e8ef6?w=500&h=500&fit=crop' },
+            { title: 'Lacrosse', subtitle: 'Field Competition', icon: '🥍', imageUrl: 'https://images.unsplash.com/photo-1431324155629-1a6deb1e8ef6?w=500&h=500&fit=crop' },
+            { title: 'Field Hockey', subtitle: 'International Match', icon: '🏑', imageUrl: 'https://images.unsplash.com/photo-1431324155629-1a6deb1e8ef6?w=500&h=500&fit=crop' },
+            { title: 'Curling', subtitle: 'Ice Sport', icon: '🥌', imageUrl: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=500&h=500&fit=crop' },
+            { title: 'Bobsled', subtitle: 'Winter Olympics', icon: '🛷', imageUrl: 'https://images.unsplash.com/photo-1551524164-6cf77f2553b6?w=500&h=500&fit=crop' },
+            { title: 'Luge', subtitle: 'Speed Racing', icon: '🛷', imageUrl: 'https://images.unsplash.com/photo-1551524164-6cf77f2553b6?w=500&h=500&fit=crop' },
+            { title: 'Skeleton', subtitle: 'Headfirst Racing', icon: '🛷', imageUrl: 'https://images.unsplash.com/photo-1551524164-6cf77f2553b6?w=500&h=500&fit=crop' },
+            { title: 'Biathlon', subtitle: 'Ski & Shoot', icon: '⛷️', imageUrl: 'https://images.unsplash.com/photo-1551524164-6cf77f2553b6?w=500&h=500&fit=crop' },
+            { title: 'Nordic Combined', subtitle: 'Ski Jump & Cross', icon: '⛷️', imageUrl: 'https://images.unsplash.com/photo-1551524164-6cf77f2553b6?w=500&h=500&fit=crop' },
+            { title: 'Ski Jumping', subtitle: 'Long Distance', icon: '⛷️', imageUrl: 'https://images.unsplash.com/photo-1551524164-6cf77f2553b6?w=500&h=500&fit=crop' },
+            { title: 'Cross Country Skiing', subtitle: 'Endurance Race', icon: '⛷️', imageUrl: 'https://images.unsplash.com/photo-1551524164-6cf77f2553b6?w=500&h=500&fit=crop' },
+            { title: 'Speed Skating', subtitle: 'Ice Racing', icon: '⛸️', imageUrl: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=500&h=500&fit=crop' },
+            { title: 'Short Track', subtitle: 'Speed Skating', icon: '⛸️', imageUrl: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=500&h=500&fit=crop' },
+            { title: 'Climbing Competition', subtitle: 'Bouldering', icon: '🧗', imageUrl: 'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?w=500&h=500&fit=crop' },
+            { title: 'Rock Climbing', subtitle: 'Lead Climbing', icon: '🧗', imageUrl: 'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?w=500&h=500&fit=crop' },
+            { title: 'Speed Climbing', subtitle: 'Fastest Ascent', icon: '🧗', imageUrl: 'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?w=500&h=500&fit=crop' },
+            { title: 'Equestrian', subtitle: 'Show Jumping', icon: '🐴', imageUrl: 'https://images.unsplash.com/photo-1541781774459-bb2af2f05b55?w=500&h=500&fit=crop' },
+            { title: 'Dressage', subtitle: 'Equestrian Art', icon: '🐴', imageUrl: 'https://images.unsplash.com/photo-1541781774459-bb2af2f05b55?w=500&h=500&fit=crop' },
+            { title: 'Eventing', subtitle: 'Three Day Event', icon: '🐴', imageUrl: 'https://images.unsplash.com/photo-1541781774459-bb2af2f05b55?w=500&h=500&fit=crop' },
+            { title: 'Polo Match', subtitle: 'Equestrian Sport', icon: '🐴', imageUrl: 'https://images.unsplash.com/photo-1541781774459-bb2af2f05b55?w=500&h=500&fit=crop' },
+            { title: 'Rodeo', subtitle: 'Western Competition', icon: '🐴', imageUrl: 'https://images.unsplash.com/photo-1541781774459-bb2af2f05b55?w=500&h=500&fit=crop' },
+            { title: 'Bull Riding', subtitle: 'Extreme Sport', icon: '🐂', imageUrl: 'https://images.unsplash.com/photo-1541781774459-bb2af2f05b55?w=500&h=500&fit=crop' },
+            { title: 'Sumo Wrestling', subtitle: 'Japanese Tradition', icon: '🤼', imageUrl: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=500&h=500&fit=crop' },
+            { title: 'Kendo', subtitle: 'Sword Fighting', icon: '⚔️', imageUrl: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=500&h=500&fit=crop' },
+            { title: 'Aikido', subtitle: 'Martial Arts', icon: '🥋', imageUrl: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=500&h=500&fit=crop' },
+            { title: 'Jiu-Jitsu', subtitle: 'Grappling Sport', icon: '🥋', imageUrl: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=500&h=500&fit=crop' },
+            { title: 'Muay Thai', subtitle: 'Thai Boxing', icon: '🥊', imageUrl: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=500&h=500&fit=crop' },
+            { title: 'MMA Fight', subtitle: 'Mixed Martial Arts', icon: '🥊', imageUrl: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=500&h=500&fit=crop' },
+            { title: 'Kickboxing', subtitle: 'Combat Sport', icon: '🥊', imageUrl: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=500&h=500&fit=crop' },
+            { title: 'Capoeira', subtitle: 'Brazilian Art', icon: '🥋', imageUrl: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=500&h=500&fit=crop' },
+            { title: 'Krav Maga', subtitle: 'Self Defense', icon: '🥋', imageUrl: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=500&h=500&fit=crop' },
+            { title: 'Parkour', subtitle: 'Urban Movement', icon: '🏃', imageUrl: 'https://images.unsplash.com/photo-1571008887538-b36bb32f4571?w=500&h=500&fit=crop' },
+            { title: 'Freerunning', subtitle: 'Acrobatic Movement', icon: '🤸', imageUrl: 'https://images.unsplash.com/photo-1518611012118-696072aa579a?w=500&h=500&fit=crop' },
+            { title: 'Skateboarding', subtitle: 'Street Competition', icon: '🛹', imageUrl: 'https://images.unsplash.com/photo-1558618047-3c8c76ca7d13?w=500&h=500&fit=crop' },
+            { title: 'Roller Skating', subtitle: 'Speed Skating', icon: '🛼', imageUrl: 'https://images.unsplash.com/photo-1558618047-3c8c76ca7d13?w=500&h=500&fit=crop' },
+            { title: 'Inline Skating', subtitle: 'Aggressive Inline', icon: '🛼', imageUrl: 'https://images.unsplash.com/photo-1558618047-3c8c76ca7d13?w=500&h=500&fit=crop' }
+        ];
+
+        // Classes with images
+        const classes = [
+            { title: 'Yoga Class', subtitle: 'Vinyasa Flow', icon: '🧘', imageUrl: 'https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=500&h=500&fit=crop' },
+            { title: 'Dance Class', subtitle: 'Ballet & Modern', icon: '💃', imageUrl: 'https://images.unsplash.com/photo-1518611012118-696072aa579a?w=500&h=500&fit=crop' },
+            { title: 'Martial Arts', subtitle: 'Karate & Taekwondo', icon: '🥋', imageUrl: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=500&h=500&fit=crop' },
+            { title: 'Language Class', subtitle: 'Spanish & French', icon: '🗣️', imageUrl: 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=500&h=500&fit=crop' },
+            { title: 'Music Lessons', subtitle: 'Piano & Guitar', icon: '🎹', imageUrl: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=500&h=500&fit=crop' },
+            { title: 'Fitness Class', subtitle: 'HIIT & Strength', icon: '💪', imageUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=500&h=500&fit=crop' },
+            { title: 'Coding Bootcamp', subtitle: 'Web Development', icon: '💻', imageUrl: 'https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=500&h=500&fit=crop' },
+            { title: 'Pilates Class', subtitle: 'Core Strength', icon: '🧘‍♀️', imageUrl: 'https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=500&h=500&fit=crop' },
+            { title: 'Meditation Class', subtitle: 'Mindfulness', icon: '🧘‍♂️', imageUrl: 'https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=500&h=500&fit=crop' },
+            { title: 'Acting Class', subtitle: 'Theatre & Film', icon: '🎬', imageUrl: 'https://images.unsplash.com/photo-1518611012118-696072aa579a?w=500&h=500&fit=crop' },
+            { title: 'Drawing Class', subtitle: 'Sketching & Illustration', icon: '✏️', imageUrl: 'https://images.unsplash.com/photo-1541961017774-22349e4a1262?w=500&h=500&fit=crop' },
+            { title: 'Chess Club', subtitle: 'Strategy & Tactics', icon: '♟️', imageUrl: 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=500&h=500&fit=crop' },
+            { title: 'Book Club', subtitle: 'Literary Discussion', icon: '📚', imageUrl: 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=500&h=500&fit=crop' },
+            { title: 'Knitting Circle', subtitle: 'Fiber Arts', icon: '🧶', imageUrl: 'https://images.unsplash.com/photo-1541961017774-22349e4a1262?w=500&h=500&fit=crop' },
+            { title: 'Gardening Class', subtitle: 'Urban Farming', icon: '🌱', imageUrl: 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=500&h=500&fit=crop' }
+        ];
+
+        */
+
+        // Content arrays are sourced from `js/content.js`
+        const movies = Content.movies;
+        const museums = Content.museums;
+        const concerts = Content.concerts;
+        const theatres = Content.theatres;
+        const kids = Content.kids;
+        const workshops = Content.workshops;
+        const sports = Content.sports;
+        const classes = Content.classes;
+
+        // Generate all events to fill the grid
+        const totalEvents = rows * cols;
+        
+        // Combine all unique events
+        const allEventTypes = [];
+        
+        // Add all movies
+        movies.forEach(movie => {
+            allEventTypes.push({ type: 'movie', ...movie, icon: '🎬' });
+        });
+        
+        // Add all museums
+        museums.forEach(museum => {
+            allEventTypes.push({ type: 'museum', ...museum });
+        });
+        
+        // Add all concerts
+        concerts.forEach(concert => {
+            allEventTypes.push({ type: 'concert', ...concert });
+        });
+        
+        // Add all theatre
+        theatres.forEach(theatre => {
+            allEventTypes.push({ type: 'theatre', ...theatre });
+        });
+        
+        // Add all kids
+        kids.forEach(kid => {
+            allEventTypes.push({ type: 'kids', ...kid });
+        });
+        
+        // Add all workshops
+        workshops.forEach(workshop => {
+            allEventTypes.push({ type: 'workshop', ...workshop });
+        });
+        
+        // Add all sports
+        sports.forEach(sport => {
+            allEventTypes.push({ type: 'sports', ...sport });
+        });
+        
+        // Add all classes
+        classes.forEach(cls => {
+            allEventTypes.push({ type: 'class', ...cls });
+        });
+
+        // Add Paris restaurants
+        parisRestaurants.forEach(r => {
+            allEventTypes.push({ type: 'restaurant', ...r });
+        });
+        
+        // Shuffle the array to randomize order
+        for (let i = allEventTypes.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [allEventTypes[i], allEventTypes[j]] = [allEventTypes[j], allEventTypes[i]];
+        }
+        
+        const calendarRowTiles = buildCalendarRowTiles();
+        const romanticRowTiles = buildRomanticRowTiles();
+        const familyTimeRowTiles = buildFamilyTimeRowTiles();
+        const nearYouRowTiles = buildNearYouRowTiles();
+
+        // Fill grid with events (row 0 is the calendar month selector)
+        for (let i = 0; i < totalEvents; i++) {
+            const row = Math.floor(i / cols);
+            const col = i % cols;
+
+            if (row === 0) {
+                allEvents.push({ ...calendarRowTiles[col] });
+                continue;
+            }
+            if (row === 7) {
+                allEvents.push({ ...romanticRowTiles[col] });
+                continue;
+            }
+            if (row === 8) {
+                allEvents.push({ ...familyTimeRowTiles[col] });
+                continue;
+            }
+            if (row === 11) {
+                allEvents.push({ ...nearYouRowTiles[col] });
+                continue;
+            }
+
+            // Cycle through available event types for remaining rows
+            const eventIndex = (i - cols) % allEventTypes.length;
+            const nextEvent = {
+                ...allEventTypes[eventIndex],
+                label: ''
+            };
+            // Avoid loading obviously-bad TMDB placeholder URLs (many resolve to a clapperboard image).
+            if (typeof nextEvent.imageUrl === 'string' && nextEvent.imageUrl.includes('image.tmdb.org')) {
+                const lower = nextEvent.imageUrl.toLowerCase();
+                const looksFake = lower.includes('qitn9c8') || lower.includes('3q3q3') || lower.includes('jqjq') || lower.includes('qjqjq');
+                if (looksFake) nextEvent.imageUrl = '';
+            }
+            // For music events, generate specific titles via templates
+            if (nextEvent.type === 'concert') {
+                nextEvent.title = generateConcertTitle();
+            }
+            allEvents.push(nextEvent);
+        }
+
+        // Store all events for dynamic positioning
+        const baseHeight = 150;
+        const rowSpacing = 5; // Space between rows in pixels
+        // Start centered on the "FOR YOU" row (index 5), even though rows changed.
+        let scrollOffset = baseHeight; // Tracks how much we've scrolled
+        const frame = document.getElementById('frame');
+        
+        // Scroll with mouse drag - declare these before updateRowPositions uses them
+        let isDragging = false;
+        let isSnapping = false; // Track if we're in snap animation
+        let isKeyboardScrolling = false; // Track if we're in keyboard scroll animation
+        let dragStartCenterRowIndex = null; // Track which row was center when drag started
+        
+        // Function to get scale for a position relative to center
+        // Center row (distance 0) is 1.5x height, all others are half height
+        function getScaleForPosition(position) {
+            const distance = Math.abs(position);
+            if (distance === 0) return 1.0; // Center row: no scaling (already at full size)
+            return 0.5; // All other rows: 0.5x scale (half of center tile size)
+        }
+        
+        // Function to get height for a position
+        function getHeightForPosition(position) {
+            const distance = Math.abs(position);
+            const centerTileWidth = 150 * 1.5; // 225px
+            if (distance === 0) {
+                return centerTileWidth; // Center row: full height (225px)
+            }
+            // Non-center rows: visual height is centerTileWidth * 0.5 = 112.5px
+            // But we need the base height before scaling, which is centerTileWidth
+            // The scale transform will make it 112.5px visually
+            return centerTileWidth * 0.5; // Visual height after 0.5x scale
+        }
+        
+        // Per-row horizontal scroll offsets (in screen px)
+        const rowScrollX = new Array(rows).fill(0);
+
+        function getRowScale(rowIndex) {
+            const wrapper = rowWrappers[rowIndex];
+            if (!wrapper) return 1;
+            const t = wrapper.style.transform || '';
+            const m = t.match(/scale\(([^)]+)\)/) || t.match(/scaleY\(([^)]+)\)/);
+            const s = m ? parseFloat(m[1]) : 1;
+            return Number.isFinite(s) && s !== 0 ? s : 1;
+        }
+
+        function clampRowScroll(rowIndex, proposedX) {
+            const centerTileWidth = 150 * 1.5; // 225px
+            const frameWidth = visibleCols * centerTileWidth; // viewport width
+            const scale = getRowScale(rowIndex);
+            const rowWidth = cols * centerTileWidth * scale;
+            const minX = Math.min(0, frameWidth - rowWidth); // negative or 0
+            return Math.max(minX, Math.min(0, proposedX));
+        }
+
+        // Create row wrappers for each row
+        const rowWrappers = [];
+        const rowContents = [];
+        for (let i = 0; i < rows; i++) {
+            const rowWrapper = document.createElement('div');
+            rowWrapper.className = 'row-wrapper';
+            rowWrapper.style.position = 'absolute';
+            rowWrapper.style.left = '0';
+            rowWrapper.style.width = `${cols * 150}px`;
+            
+            // Create heading element for this row
+            const heading = document.createElement('div');
+            heading.className = 'row-heading';
+            heading.textContent = ''; // Will be set dynamically
+            rowWrapper.appendChild(heading);
+
+            // Row content container (tiles live here; this is what scrolls horizontally)
+            const rowContent = document.createElement('div');
+            rowContent.className = 'row-content';
+            rowContent.style.display = 'grid';
+            rowContent.style.gridTemplateColumns = `repeat(${cols}, 150px)`;
+            rowContent.style.width = `${cols * 150}px`;
+            rowWrapper.appendChild(rowContent);
+            
+            rowWrappers.push(rowWrapper);
+            rowContents.push(rowContent);
+            gridContainer.appendChild(rowWrapper);
+        }
+        
+        // Ensure every tile has *some* image immediately (then hydration can upgrade).
+        function ensureTileImage(event, index) {
+            if (event.type === 'calendar') return event.imageUrl || '';
+            if (typeof event.imageUrl === 'string' && event.imageUrl.trim()) return event.imageUrl;
+            // Stock fallback (unique per tile)
+            return `https://picsum.photos/seed/verticalchooser-init-${index}/500/500`;
+        }
+
+        // Create squares and add to row wrappers
+        for (let i = 0; i < allEvents.length; i++) {
+            const event = allEvents[i];
+            const row = Math.floor(i / cols);
+            const square = document.createElement('div');
+            square.className = `square ${event.type}`;
+            square.dataset.index = `${i}`;
+            square.dataset.row = `${row}`;
+            square.dataset.col = `${i % cols}`;
+            
+            // Set background image
+            const immediateImage = ensureTileImage(event, i);
+            allEvents[i].imageUrl = immediateImage;
+            if (immediateImage) square.style.backgroundImage = `url("${immediateImage}")`;
+            
+            square.innerHTML = `
+                <div class="square-label">${event.label}</div>
+                <div class="square-content">
+                    <div class="square-icon">${event.icon}</div>
+                    <div class="square-title">${event.title}</div>
+                    <div class="square-subtitle">${event.subtitle}</div>
+                    <div class="square-datetime"></div>
+                    <div class="square-type">${event.type.toUpperCase()}</div>
+                </div>
+            `;
+
+            // Calendar tiles are clickable month selectors
+            if (event.type === 'calendar') {
+                square.dataset.monthIndex = `${event.monthIndex}`;
+                square.dataset.year = `${event.year}`;
+            }
+            
+            // Safety check to ensure row exists
+            if (rowContents[row]) {
+                rowContents[row].appendChild(square);
+            } else {
+                console.error(`Row ${row} does not exist. Total rows: ${rows}, Event index: ${i}`);
+            }
+        }
+
+        let selectedCalendarEl = null;
+        function selectCalendarTile(el) {
+            if (!el) return;
+            if (selectedCalendarEl) selectedCalendarEl.classList.remove('selected');
+            selectedCalendarEl = el;
+            selectedCalendarEl.classList.add('selected');
+
+            const monthIndex = parseInt(el.dataset.monthIndex || '0', 10);
+            const year = parseInt(el.dataset.year || '0', 10);
+            const title = `${monthFull[monthIndex] || 'Month'} ${year || ''}`.trim();
+            if (centerlineTitle) centerlineTitle.textContent = title;
+        }
+
+        // Click support (mouse)
+        gridContainer.addEventListener('click', (e) => {
+            const target = e.target?.closest ? e.target.closest('.square.calendar') : null;
+            if (!target) return;
+            selectCalendarTile(target);
+        });
+
+        // Horizontal row scrolling by dragging a tile (touch/pen/mouse)
+        let horizontalPointerId = null;
+        let horizontalRowIndex = -1;
+        let horizontalStartX = 0;
+        let horizontalStartScrollX = 0;
+
+        gridContainer.addEventListener('pointerdown', (e) => {
+            const tile = e.target?.closest ? e.target.closest('.square') : null;
+            if (!tile) return;
+            if (horizontalPointerId !== null) return;
+
+            horizontalPointerId = e.pointerId;
+            horizontalRowIndex = parseInt(tile.dataset.row || '-1', 10);
+            horizontalStartX = e.clientX;
+            horizontalStartScrollX = (horizontalRowIndex >= 0 ? (rowScrollX[horizontalRowIndex] || 0) : 0);
+
+            try { gridContainer.setPointerCapture(horizontalPointerId); } catch {}
+            e.preventDefault();
+            e.stopPropagation(); // don't start vertical drag when grabbing a tile
+        });
+
+        gridContainer.addEventListener('pointermove', (e) => {
+            if (horizontalPointerId === null || e.pointerId !== horizontalPointerId) return;
+            if (horizontalRowIndex < 0) return;
+            const dx = e.clientX - horizontalStartX;
+            rowScrollX[horizontalRowIndex] = clampRowScroll(horizontalRowIndex, horizontalStartScrollX + dx);
+            updateRowPositions();
+            e.preventDefault();
+            e.stopPropagation();
+        });
+
+        const endHorizontal = (e) => {
+            if (horizontalPointerId === null) return;
+            if (e && e.pointerId !== horizontalPointerId) return;
+            try { gridContainer.releasePointerCapture(horizontalPointerId); } catch {}
+            horizontalPointerId = null;
+            horizontalRowIndex = -1;
+        };
+        gridContainer.addEventListener('pointerup', endHorizontal);
+        gridContainer.addEventListener('pointercancel', endHorizontal);
+
+        // Default-select the current month (leftmost calendar tile)
+        selectCalendarTile(gridContainer.querySelector('.square.calendar'));
+
+        // Apply schedule/date-time labels
+        applyEventSchedules();
+        
+        // Function to update row positions based on scroll
+        // During snap animation, we can optionally force a specific row to be at center
+        function updateRowPositions(forceCenterRowIndex = null) {
+            const frameCenter = 2532 / 2; // 1266px - center of frame (always fixed)
+            
+            // Calculate which row should be at the center of the screen
+            // When dragging down (positive deltaY): scrollOffset increases
+            // When dragging down, content moves down, so lower row indices move to center
+            // So centerRowLogicalIndex should decrease when scrollOffset increases
+            // When dragging up (negative deltaY): scrollOffset decreases
+            // When dragging up, content moves up, so higher row indices move to center
+            // So centerRowLogicalIndex should increase when scrollOffset decreases
+            const baseCenterRowIndex = Math.floor(rows / 2); // center row index
+            const scrollInRows = scrollOffset / baseHeight; // Convert pixels to row units
+            const centerRowLogicalIndex = baseCenterRowIndex - scrollInRows;
+            
+            // During drag, allow fractional row positions for smooth movement
+            // On snap, we'll use integer row positions
+            // Find which row should be at center - use fractional position during drag for smoothness
+            let centerRowIndex;
+            let fractionalOffset = 0;
+            
+            // If forcing a specific row to center (during snap animation), use that
+            if (forceCenterRowIndex !== null) {
+                centerRowIndex = forceCenterRowIndex;
+                // Calculate fractional offset: how far is the target row from the logical center?
+                // If centerRowLogicalIndex = targetRowIndex, then fractionalOffset = 0 (row is exactly at center)
+                // If centerRowLogicalIndex < targetRowIndex, fractionalOffset is positive (row is below logical center)
+                // If centerRowLogicalIndex > targetRowIndex, fractionalOffset is negative (row is above logical center)
+                fractionalOffset = centerRowLogicalIndex - centerRowIndex;
+            } else {
+                // Always use the same calculation method to avoid jumps
+                // Use floor and fractional offset for smooth movement
+                centerRowIndex = Math.floor(centerRowLogicalIndex);
+                fractionalOffset = centerRowLogicalIndex - centerRowIndex;
+                centerRowIndex = Math.max(0, Math.min(rows - 1, centerRowIndex)); // Clamp to valid range
+            }
+            
+            // Calculate the base position for the center row
+            // Always use fractional positioning for smoothness, but only apply correction when not dragging
+            const centerTileWidth = 150 * 1.5; // 225px for square tiles in center row
+            const centerRowHeight = centerTileWidth; // Center row height matches tile width for square tiles
+            // Position center row so its center is exactly at frameCenter
+            // Use fractional offset only during drag for smooth movement
+            let centerRowTop = frameCenter - centerRowHeight / 2;
+            if ((isDragging && dragStartCenterRowIndex !== null) || isKeyboardScrolling) {
+                // During drag/keyboard scroll, apply fractional offset for smooth movement
+                centerRowTop -= fractionalOffset * baseHeight;
+            }
+            
+            // During drag (and snap-after-release), smoothly zoom rows proportionally.
+            // Otherwise, use the calculated center row for discrete scaling.
+            if ((isDragging || isSnapping) && dragStartCenterRowIndex !== null) {
+                const containerTop = parseFloat(gridContainer.style.top) || 0;
+                const frameCenterLocal = frameCenter - containerTop; // convert frame-space center to container-space
+
+                // Determine the two rows we are transitioning between (based on continuous logical center).
+                const lowerIndex = Math.max(0, Math.min(rows - 1, Math.floor(centerRowLogicalIndex)));
+                const upperIndex = Math.max(0, Math.min(rows - 1, lowerIndex + 1));
+                const rawT = centerRowLogicalIndex - lowerIndex;
+                const t = (upperIndex === lowerIndex) ? 0 : Math.max(0, Math.min(1, rawT));
+
+                const scaleForRow = (i) => {
+                    if (upperIndex === lowerIndex) return (i === lowerIndex ? 1 : 0.5);
+                    if (i === lowerIndex) return 1 - 0.5 * t;     // 1 → 0.5
+                    if (i === upperIndex) return 0.5 + 0.5 * t;   // 0.5 → 1
+                    return 0.5;
+                };
+
+                // Apply scale + sizing for all rows first.
+                for (let i = 0; i < rows; i++) {
+                    const wrapper = rowWrappers[i];
+                    const s = scaleForRow(i);
+                    wrapper.style.height = `${centerTileWidth}px`;
+                    wrapper.style.transform = `scale(${s})`;
+                    wrapper.style.transformOrigin = 'top left';
+                    const content = rowContents[i];
+                    if (content) {
+                        content.style.gridTemplateColumns = `repeat(${cols}, ${centerTileWidth}px)`;
+                        content.style.width = `${cols * centerTileWidth}px`;
+                        content.style.transform = `translateX(${(rowScrollX[i] || 0) / s}px)`;
+                    }
+                    // Align first-tile centers across rows as scale changes
+                    wrapper.style.left = `${(centerTileWidth / 2) * (1 - s)}px`;
+                }
+
+                // Position the two transitioning rows around the centerline.
+                const lowerScale = scaleForRow(lowerIndex);
+                const upperScale = scaleForRow(upperIndex);
+                const lowerVisualHeight = centerTileWidth * lowerScale;
+                const upperVisualHeight = centerTileWidth * upperScale;
+                const centerDistance = (lowerVisualHeight / 2) + rowSpacing + (upperVisualHeight / 2);
+
+                const lowerCenterY = frameCenterLocal - t * centerDistance;
+                const lowerTop = lowerCenterY - (lowerVisualHeight / 2);
+                rowWrappers[lowerIndex].style.top = `${lowerTop}px`;
+
+                if (upperIndex !== lowerIndex) {
+                    const upperCenterY = lowerCenterY + centerDistance;
+                    const upperTop = upperCenterY - (upperVisualHeight / 2);
+                    rowWrappers[upperIndex].style.top = `${upperTop}px`;
+                }
+
+                // Stack rows above the lower row
+                let currentY = lowerTop;
+                for (let i = lowerIndex - 1; i >= 0; i--) {
+                    const s = scaleForRow(i);
+                    const h = centerTileWidth * s;
+                    currentY -= (h + rowSpacing);
+                    rowWrappers[i].style.top = `${currentY}px`;
+                }
+
+                // Stack rows below the upper row
+                let bottomY;
+                if (upperIndex === lowerIndex) {
+                    bottomY = lowerTop + lowerVisualHeight;
+                } else {
+                    const upperTop = parseFloat(rowWrappers[upperIndex].style.top) || 0;
+                    bottomY = upperTop + upperVisualHeight;
+                }
+
+                currentY = bottomY;
+                for (let i = upperIndex + 1; i < rows; i++) {
+                    currentY += rowSpacing;
+                    const s = scaleForRow(i);
+                    const h = centerTileWidth * s;
+                    rowWrappers[i].style.top = `${currentY}px`;
+                    currentY += h;
+                }
+            } else {
+                // Not dragging: apply scales normally
+                // Calculate tile dimensions first
+                const centerTileWidth = 150 * 1.5; // 225px for square tiles in center row
+                const centerRowHeight = centerTileWidth; // Center row height matches tile width for square tiles
+                const nonCenterTileWidth = centerTileWidth * 0.5; // 112.5px (0.5x of center tiles)
+                const horizontalOffset = (centerTileWidth / 2) - (nonCenterTileWidth / 2); // 56.25px
+                
+                // Position center row
+                const centerRowWrapper = rowWrappers[centerRowIndex];
+                // Center row height should match tile width for square tiles
+                centerRowWrapper.style.height = `${centerTileWidth}px`;
+                centerRowWrapper.style.transform = `scale(1)`; // No scaling needed
+                centerRowWrapper.style.transformOrigin = 'top left';
+                centerRowWrapper.style.top = `${centerRowTop}px`;
+                centerRowWrapper.style.left = '0px'; // Center row starts at left edge
+                
+                // Position rows above center (stacking upward from center row's top)
+                let currentY = centerRowTop;
+                for (let i = centerRowIndex - 1; i >= 0; i--) {
+                    const integerDistance = centerRowIndex - i;
+                    const scale = getScaleForPosition(-integerDistance);
+                    const height = getHeightForPosition(-integerDistance);
+                    
+                    // Move up by the full height of this row
+                    currentY -= height;
+                    const wrapper = rowWrappers[i];
+                    // Scale both width and height to 0.5x to keep tiles square
+                    wrapper.style.transform = `scale(${scale})`;
+                    wrapper.style.transformOrigin = 'top left';
+                    const content = rowContents[i];
+                    if (content) {
+                        const safeScale = scale !== 0 ? scale : 1;
+                        content.style.transform = `translateX(${(rowScrollX[i] || 0) / safeScale}px)`;
+                    }
+                    wrapper.style.top = `${currentY}px`;
+                    wrapper.style.left = `${horizontalOffset}px`; // Shift right to align tiles
+                    wrapper.style.height = `${centerTileWidth}px`; // Use center tile width so scale(0.5) gives 112.5px visual
+                    
+                    // Add spacing after positioning (move up by spacing for next row)
+                    currentY -= rowSpacing;
+                }
+                
+                // Position rows below center (stacking downward from center row's bottom)
+                currentY = centerRowTop + centerRowHeight;
+                for (let i = centerRowIndex + 1; i < rows; i++) {
+                    // Add spacing before positioning this row
+                    currentY += rowSpacing;
+                    
+                    const integerDistance = i - centerRowIndex;
+                    const scale = getScaleForPosition(integerDistance);
+                    const height = getHeightForPosition(integerDistance);
+                    
+                    // Position this row starting at currentY
+                    const wrapper = rowWrappers[i];
+                    // Scale both width and height to 0.5x to keep tiles square
+                    wrapper.style.transform = `scale(${scale})`;
+                    wrapper.style.transformOrigin = 'top left';
+                    const content = rowContents[i];
+                    if (content) {
+                        const safeScale = scale !== 0 ? scale : 1;
+                        content.style.transform = `translateX(${(rowScrollX[i] || 0) / safeScale}px)`;
+                    }
+                    wrapper.style.top = `${currentY}px`;
+                    wrapper.style.left = `${horizontalOffset}px`; // Shift right to align tiles
+                    wrapper.style.height = `${centerTileWidth}px`; // Use center tile width so scale(0.5) gives 112.5px visual
+                    
+                    // Move down by the full height of this row for next iteration
+                    currentY += height;
+                }
+            }
+            
+            // Show/hide columns based on whether row is at the red centerline
+            // During drag, use the calculated centerRowIndex to avoid getBoundingClientRect() calls
+            // which can cause jumps and performance issues
+            let rowAtCenterline = centerRowIndex;
+            
+            // If we're forcing a specific row to center (during snap), use that row
+            if (forceCenterRowIndex !== null) {
+                rowAtCenterline = forceCenterRowIndex;
+            } else if (!isDragging && !isSnapping) {
+                // Only check actual positions when NOT dragging and NOT snapping (for initial snap calculation)
+                // Find which row's bounding box actually contains the red line
+                const frameRect = frame.getBoundingClientRect();
+                const frameCenterAbsolute = frameRect.top + frameCenter;
+                
+                for (let i = 0; i < rows; i++) {
+                    const wrapper = rowWrappers[i];
+                    const rowRect = wrapper.getBoundingClientRect();
+                    
+                    // Check if the red line is within this row's bounds
+                    if (frameCenterAbsolute >= rowRect.top && frameCenterAbsolute <= rowRect.bottom) {
+                        rowAtCenterline = i;
+                        break;
+                    }
+                }
+            }
+            
+            // Update row headings, column visibility, and tile widths
+            rowWrappers.forEach((wrapper, index) => {
+                const isCenterRow = (index === rowAtCenterline);
+                const squares = wrapper.querySelectorAll('.square');
+                const heading = wrapper.querySelector('.row-heading');
+                
+                // Update tile width: center row tiles are 1.5x wider
+                // Calculate horizontal offset to align leftmost tiles
+                const centerTileWidth = 150 * 1.5; // 225px
+                const nonCenterTileWidth = centerTileWidth * 0.5; // 112.5px (0.5x of center tiles)
+                const horizontalOffset = (centerTileWidth / 2) - (nonCenterTileWidth / 2); // 56.25px
+                
+                // Keep consistent grid sizing across all rows; positioning/scale is handled above.
+                const content = rowContents[index];
+                if (content) {
+                    content.style.gridTemplateColumns = `repeat(${cols}, ${centerTileWidth}px)`;
+                    content.style.width = `${cols * centerTileWidth}px`;
+                    const parentTransform = wrapper.style.transform || 'scale(1)';
+                    const scaleMatch = parentTransform.match(/scale\(([^)]+)\)/) || parentTransform.match(/scaleY\(([^)]+)\)/);
+                    const parentScaleRaw = scaleMatch ? parseFloat(scaleMatch[1]) : 1;
+                    const parentScale = (Number.isFinite(parentScaleRaw) && parentScaleRaw !== 0) ? parentScaleRaw : 1;
+                    content.style.transform = `translateX(${(rowScrollX[index] || 0) / parentScale}px)`;
+                }
+
+                // Update heading based on absolute row index (headings are fixed to rows).
+                // IMPORTANT: keep headings at a constant global X position even while rows move/scale.
+                // If wrapper has scale s, a child left offset L becomes L*s in screen space, so:
+                // wrapperLeft + (headingLeft * s) = horizontalOffset  => headingLeft = (horizontalOffset - wrapperLeft) / s
+                if (heading) {
+                    const headingText = getRowHeading(index);
+                    heading.textContent = headingText;
+                    heading.style.display = headingText ? 'block' : 'none';
+
+                    const parentTransform = wrapper.style.transform || 'scale(1)';
+                    const scaleMatch = parentTransform.match(/scale\(([^)]+)\)/) || parentTransform.match(/scaleY\(([^)]+)\)/);
+                    const parentScaleRaw = scaleMatch ? parseFloat(scaleMatch[1]) : 1;
+                    const parentScale = (Number.isFinite(parentScaleRaw) && parentScaleRaw !== 0) ? parentScaleRaw : 1;
+
+                    // Counteract parent scale transform to keep heading at full size
+                    heading.style.transform = `scale(${1 / parentScale})`;
+                    heading.style.transformOrigin = 'top left';
+
+                    const wrapperLeft = parseFloat(wrapper.style.left) || 0;
+                    heading.style.left = `${(horizontalOffset - wrapperLeft) / parentScale}px`;
+                }
+                
+                // Show all tiles in all rows
+                squares.forEach((square) => {
+                    square.style.display = 'flex';
+                });
+            });
+            
+            // Update centerline title display - show title of first tile in the center row
+            if (centerlineTitle && rowAtCenterline >= 0 && rowAtCenterline < rows) {
+                const centerRowEventIndex = rowAtCenterline * cols; // First tile in the center row
+                if (centerRowEventIndex >= 0 && centerRowEventIndex < allEvents.length) {
+                    const centerEvent = allEvents[centerRowEventIndex];
+                    centerlineTitle.textContent = centerEvent.title;
+                } else {
+                    centerlineTitle.textContent = '';
+                }
+            }
+            
+            // Position container to contain all rows (only when not dragging/keyboard scrolling to avoid jumps)
+            if (!isDragging && !isKeyboardScrolling && !isSnapping) {
+                const allTops = Array.from(rowWrappers).map(wrapper => {
+                    return parseFloat(wrapper.style.top) || 0;
+                });
+                const allBottoms = Array.from(rowWrappers).map(wrapper => {
+                    const top = parseFloat(wrapper.style.top) || 0;
+                    const height = parseFloat(wrapper.style.height) || baseHeight;
+                    // Support both scale() and scaleY() for compatibility
+                    const transform = wrapper.style.transform || 'scale(1)';
+                    const scaleMatch = transform.match(/scale\(([^)]+)\)/) || transform.match(/scaleY\(([^)]+)\)/);
+                    const scale = parseFloat(scaleMatch?.[1] || 1);
+                    return top + height * scale;
+                });
+                
+                const minY = Math.min(...allTops);
+                const maxY = Math.max(...allBottoms);
+                gridContainer.style.height = `${maxY - minY}px`;
+                gridContainer.style.top = `${minY}px`;
+                
+                // Ensure center row is exactly centered on the centerline
+                // Calculate the absolute position of the center row
+                const containerTop = parseFloat(gridContainer.style.top) || 0;
+                const centerRowWrapper = rowWrappers[centerRowIndex];
+                const currentCenterRowTop = parseFloat(centerRowWrapper.style.top) || 0;
+                const currentCenterRowCenter = containerTop + currentCenterRowTop + centerRowHeight / 2;
+                const offset = frameCenter - currentCenterRowCenter;
+                
+                // Adjust container position to center the center row
+                if (Math.abs(offset) > 0.01) {
+                    gridContainer.style.top = `${containerTop + offset}px`;
+                }
+            }
+        }
+        
+        // Apply initial title templates before any hydration
+        applyConcertTitleTemplates();
+        applySportsTitleTemplates();
+
+        // Initial positioning
+        updateRowPositions();
+
+        // Hydrate sports + cultural items with real-world events/images (Wikidata/Commons),
+        // falling back to the hardcoded sample data if fetch fails.
+        hydrateRealWorldEvents().catch(err => {
+            console.warn('Failed to hydrate real-world events; using sample data.', err);
+        });
+
+        async function hydrateRealWorldEvents() {
+            const sparqlEndpoint = 'https://query.wikidata.org/sparql';
+
+            const wikidataFetch = async (sparql) => {
+                const url = `${sparqlEndpoint}?format=json&query=${encodeURIComponent(sparql)}`;
+                const res = await fetch(url, {
+                    headers: { 'Accept': 'application/sparql-results+json' }
+                });
+                if (!res.ok) throw new Error(`Wikidata query failed: ${res.status}`);
+                const json = await res.json();
+                return (json.results?.bindings || []).map(b => ({
+                    title: b.itemLabel?.value || '',
+                    subtitle: (() => {
+                        const parts = [];
+                        if (b.start?.value) {
+                            const d = new Date(b.start.value);
+                            if (!Number.isNaN(d.getTime())) parts.push(d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }));
+                        }
+                        if (b.locationLabel?.value) parts.push(b.locationLabel.value);
+                        if (b.countryLabel?.value) parts.push(b.countryLabel.value);
+                        return parts.filter(Boolean).join(' • ');
+                    })(),
+                    imageUrl: (() => {
+                        const img = b.image?.value;
+                        if (!img) return '';
+                        // P18 can be a Commons filename OR a URL.
+                        if (img.startsWith('http://') || img.startsWith('https://')) return img;
+                        return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(img)}?width=500`;
+                    })()
+                })).filter(x => x.title && x.imageUrl);
+            };
+
+            // Pull poster-like images from Wikimedia Commons categories (CORS-friendly via origin=*)
+            const fetchCommonsJsonp = (params) => {
+                return new Promise((resolve, reject) => {
+                    const cb = `__commons_cb_${Math.random().toString(36).slice(2)}`;
+                    const script = document.createElement('script');
+                    const api = 'https://commons.wikimedia.org/w/api.php';
+                    const usp = new URLSearchParams({ ...params, format: 'json', callback: cb });
+                    script.src = `${api}?${usp.toString()}`;
+                    script.async = true;
+                    window[cb] = (data) => {
+                        try {
+                            delete window[cb];
+                            script.remove();
+                        } catch {}
+                        resolve(data);
+                    };
+                    script.onerror = () => {
+                        try {
+                            delete window[cb];
+                            script.remove();
+                        } catch {}
+                        reject(new Error('Commons JSONP failed'));
+                    };
+                    document.head.appendChild(script);
+                });
+            };
+
+            const fetchCommonsCategoryImages = async (categoryTitle, limit = 200) => {
+                const api = 'https://commons.wikimedia.org/w/api.php';
+                const images = [];
+                let gcmcontinue = null;
+
+                while (images.length < limit) {
+                    const params = new URLSearchParams({
+                        action: 'query',
+                        format: 'json',
+                        origin: '*',
+                        generator: 'categorymembers',
+                        gcmtitle: categoryTitle,
+                        gcmtype: 'file',
+                        gcmlimit: '50',
+                        prop: 'imageinfo',
+                        iiprop: 'url',
+                        iiurlwidth: '500'
+                    });
+                    if (gcmcontinue) params.set('gcmcontinue', gcmcontinue);
+
+                    let json;
+                    try {
+                        const res = await fetch(`${api}?${params.toString()}`);
+                        if (!res.ok) throw new Error(`Commons API failed: ${res.status}`);
+                        json = await res.json();
+                    } catch {
+                        // Fallback for file:// origins or strict CORS: JSONP
+                        const p = Object.fromEntries(params.entries());
+                        delete p.origin; // not needed for JSONP
+                        json = await fetchCommonsJsonp(p);
+                    }
+                    const pages = json.query?.pages || {};
+                    for (const page of Object.values(pages)) {
+                        const title = (page.title || '').toLowerCase();
+                        // Filter out clapperboard/slate/placeholder style images by filename
+                        if (title.includes('clapper') || title.includes('clapperboard') || title.includes('slate') || title.includes('film_clap')) {
+                            continue;
+                        }
+                        const info = page.imageinfo?.[0];
+                        const url = info?.thumburl || info?.url;
+                        if (url) images.push(url);
+                    }
+                    gcmcontinue = json.continue?.gcmcontinue;
+                    if (!gcmcontinue) break;
+                }
+
+                return images;
+            };
+
+            const fetchCommonsImagesFromCategories = async (categoryTitles, limit = 120) => {
+                const out = [];
+                for (const title of categoryTitles) {
+                    if (out.length >= limit) break;
+                    try {
+                        const batch = await fetchCommonsCategoryImages(title, Math.min(120, limit - out.length));
+                        out.push(...batch);
+                    } catch {
+                        // ignore
+                    }
+                }
+                // De-dupe while preserving order
+                const seen = new Set();
+                return out.filter(u => {
+                    if (!u || seen.has(u)) return false;
+                    seen.add(u);
+                    return true;
+                });
+            };
+
+            // Sports competitions (real named tournaments/events)
+            const sportsQuery = `
+                SELECT ?item ?itemLabel ?image ?start ?locationLabel ?countryLabel WHERE {
+                  ?item wdt:P31/wdt:P279* wd:Q13406554 .
+                  ?item wdt:P18 ?image .
+                  OPTIONAL { ?item wdt:P580 ?start . }
+                  OPTIONAL { ?item wdt:P276 ?location . }
+                  OPTIONAL { ?item wdt:P17 ?country . }
+                  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+                }
+                LIMIT 200
+            `;
+
+            // Museums (real institutions with images)
+            const museumsQuery = `
+                SELECT ?item ?itemLabel ?image ?locationLabel ?countryLabel WHERE {
+                  ?item wdt:P31/wdt:P279* wd:Q33506 .
+                  ?item wdt:P18 ?image .
+                  OPTIONAL { ?item wdt:P131 ?location . }
+                  OPTIONAL { ?item wdt:P17 ?country . }
+                  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+                }
+                LIMIT 80
+            `;
+
+            // Concerts/festivals/tours (real music events/brands with images)
+            const concertsQuery = `
+                SELECT ?item ?itemLabel ?image ?start ?locationLabel ?countryLabel WHERE {
+                  ?item wdt:P18 ?image .
+                  ?item wdt:P31/wdt:P279* ?kind .
+                  VALUES ?kind { wd:Q182832 wd:Q1573906 wd:Q132241 } .
+                  OPTIONAL { ?item wdt:P580 ?start . }
+                  OPTIONAL { ?item wdt:P276 ?location . }
+                  OPTIONAL { ?item wdt:P17 ?country . }
+                  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+                  FILTER(CONTAINS(LCASE(?itemLabel), "festival") || CONTAINS(LCASE(?itemLabel), "concert") || CONTAINS(LCASE(?itemLabel), "tour"))
+                }
+                LIMIT 200
+            `;
+
+            // Theatre productions / plays (real titles with images)
+            const theatreQuery = `
+                SELECT ?item ?itemLabel ?image ?countryLabel WHERE {
+                  ?item wdt:P18 ?image .
+                  ?item wdt:P31/wdt:P279* ?kind .
+                  VALUES ?kind { wd:Q43099500 wd:Q25379 } .
+                  OPTIONAL { ?item wdt:P17 ?country . }
+                  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+                }
+                LIMIT 80
+            `;
+
+            // Wikidata can fail from file:// origins; don't abort image hydration if it does.
+            const settled = await Promise.allSettled([
+                wikidataFetch(sportsQuery),
+                wikidataFetch(museumsQuery),
+                wikidataFetch(concertsQuery),
+                wikidataFetch(theatreQuery)
+            ]);
+            const sportsItems = settled[0].status === 'fulfilled' ? settled[0].value : [];
+            const museumItems = settled[1].status === 'fulfilled' ? settled[1].value : [];
+            const concertItems = settled[2].status === 'fulfilled' ? settled[2].value : [];
+            const theatreItems = settled[3].status === 'fulfilled' ? settled[3].value : [];
+
+            const applyToType = (type, items, fallbackIcon) => {
+                if (!items || items.length === 0) return;
+                const squares = gridContainer.querySelectorAll('.square');
+                let j = 0;
+                for (let i = 0; i < allEvents.length; i++) {
+                    if (allEvents[i].type !== type) continue;
+                    const next = items[j % items.length];
+                    j++;
+                    if (!next?.title || !next?.imageUrl) continue;
+
+                    allEvents[i].title = next.title;
+                    allEvents[i].subtitle = next.subtitle || allEvents[i].subtitle || '';
+                    allEvents[i].imageUrl = next.imageUrl;
+                    allEvents[i].icon = fallbackIcon;
+
+                    const squareEl = squares[i];
+                    if (!squareEl) continue;
+                    squareEl.style.backgroundImage = `url("${next.imageUrl}")`;
+
+                    const iconEl = squareEl.querySelector('.square-icon');
+                    const titleEl = squareEl.querySelector('.square-title');
+                    const subEl = squareEl.querySelector('.square-subtitle');
+                    if (iconEl) iconEl.textContent = fallbackIcon;
+                    if (titleEl) titleEl.textContent = next.title;
+                    if (subEl) subEl.textContent = next.subtitle || '';
+                }
+            };
+
+            applyToType('sports', sportsItems, '🏟️');
+            applyToType('museum', museumItems, '🏛️');
+            applyToType('concert', concertItems, '🎵');
+            applyToType('theatre', theatreItems, '🎭');
+
+            // Ensure each tile has a unique image (prefer poster-like imagery).
+            // IMPORTANT: this should still run even if some fetches fail.
+            const fetchCommonsRandomImages = async (limit = 400) => {
+                const api = 'https://commons.wikimedia.org/w/api.php';
+                const images = [];
+                let rounds = 0;
+                while (images.length < limit && rounds < 20) {
+                    rounds++;
+                    const params = new URLSearchParams({
+                        action: 'query',
+                        format: 'json',
+                        origin: '*',
+                        generator: 'random',
+                        grnnamespace: '6',
+                        grnlimit: '50',
+                        prop: 'imageinfo',
+                        iiprop: 'url',
+                        iiurlwidth: '500'
+                    });
+                    let json;
+                    try {
+                        const res = await fetch(`${api}?${params.toString()}`);
+                        if (!res.ok) throw new Error(`Commons random failed: ${res.status}`);
+                        json = await res.json();
+                    } catch {
+                        const p = Object.fromEntries(params.entries());
+                        delete p.origin;
+                        json = await fetchCommonsJsonp(p);
+                    }
+                    const pages = json.query?.pages || {};
+                    for (const page of Object.values(pages)) {
+                        const title = (page.title || '').toLowerCase();
+                        if (title.includes('clapper') || title.includes('clapperboard') || title.includes('slate') || title.includes('film_clap')) continue;
+                        const info = page.imageinfo?.[0];
+                        const url = info?.thumburl || info?.url;
+                        if (url) images.push(url);
+                    }
+                }
+                const seen = new Set();
+                return images.filter(u => {
+                    if (!u || seen.has(u)) return false;
+                    seen.add(u);
+                    return true;
+                });
+            };
+
+            const poolSettled = await Promise.allSettled([
+                fetchCommonsImagesFromCategories(['Category:Film_posters'], 220),
+                fetchCommonsImagesFromCategories(['Category:Concert_posters'], 220),
+                fetchCommonsImagesFromCategories(['Category:Covers_of_music_albums'], 220),
+                fetchCommonsImagesFromCategories(['Category:Exhibition_posters'], 220),
+                fetchCommonsImagesFromCategories(['Category:Theatre_posters'], 220),
+                fetchCommonsImagesFromCategories(['Category:Sports_posters', 'Category:Sporting_event_posters'], 240),
+                fetchCommonsImagesFromCategories(['Category:Event_posters'], 320),
+                fetchCommonsImagesFromCategories(['Category:Restaurants_in_Paris', 'Category:Bistros_in_Paris', 'Category:Cafés_in_Paris', 'Category:Food_in_Paris'], 320),
+                fetchCommonsRandomImages(600)
+            ]);
+
+            const filmPosters = poolSettled[0].status === 'fulfilled' ? poolSettled[0].value : [];
+            const concertPosters = poolSettled[1].status === 'fulfilled' ? poolSettled[1].value : [];
+            const albumCovers = poolSettled[2].status === 'fulfilled' ? poolSettled[2].value : [];
+            const exhibitionPosters = poolSettled[3].status === 'fulfilled' ? poolSettled[3].value : [];
+            const theatrePosters = poolSettled[4].status === 'fulfilled' ? poolSettled[4].value : [];
+            const sportsPosters = poolSettled[5].status === 'fulfilled' ? poolSettled[5].value : [];
+            const eventPosters = poolSettled[6].status === 'fulfilled' ? poolSettled[6].value : [];
+            const parisRestaurantsImages = poolSettled[7].status === 'fulfilled' ? poolSettled[7].value : [];
+            const randomCommons = poolSettled[8].status === 'fulfilled' ? poolSettled[8].value : [];
+
+            const imageKey = (url) => {
+                if (!url) return '';
+                if (url.startsWith('data:')) return url; // data URIs are already unique per content
+                try {
+                    const u = new URL(url);
+                    const host = u.host.toLowerCase();
+                    const path = u.pathname;
+                    // TMDB: path is the identity
+                    if (host.includes('image.tmdb.org')) return `tmdb:${path}`;
+                    // Picsum: seed path is identity
+                    if (host.includes('picsum.photos')) return `picsum:${path}`;
+                    // Wikimedia Special:FilePath/<filename>
+                    const idx = path.indexOf('/Special:FilePath/');
+                    if (idx !== -1) {
+                        const file = decodeURIComponent(path.slice(idx + '/Special:FilePath/'.length));
+                        return `commonsfile:${file.toLowerCase()}`;
+                    }
+                    // upload.wikimedia.org thumb URLs contain original filename as the segment before the last
+                    if (host.includes('upload.wikimedia.org')) {
+                        const parts = path.split('/').filter(Boolean);
+                        if (parts.includes('thumb') && parts.length >= 2) {
+                            const original = parts[parts.length - 2];
+                            return `commonsfile:${decodeURIComponent(original).toLowerCase()}`;
+                        }
+                        const last = parts[parts.length - 1] || path;
+                        return `commonsfile:${decodeURIComponent(last).toLowerCase()}`;
+                    }
+                    // Unsplash: keep path without query
+                    if (host.includes('unsplash.com')) return `unsplash:${path}`;
+                    // Default: strip querystring, use origin+path
+                    return `${host}:${path}`;
+                } catch {
+                    return url.split('?')[0];
+                }
+            };
+
+            const isBadImageUrl = (url) => {
+                if (!url) return true;
+                const lower = url.toLowerCase();
+
+                // TMDB posters are generally good; only treat obviously fake paths as bad (many resolve to clapperboards).
+                if (lower.includes('image.tmdb.org')) {
+                    if (lower.includes('qitn9c8') || lower.includes('3q3q3') || lower.includes('jqjq') || lower.includes('qjqjq')) return true;
+                    return false;
+                }
+
+                // obvious placeholder patterns in the demo data
+                if (lower.includes('qitn9c8qjqjq')) return true;
+                if (lower.includes('3q3q3q3')) return true;
+
+                // Filter any clapperboard/slate images by URL keyword
+                if (lower.includes('clapper') || lower.includes('clapperboard') || lower.includes('film_clap') || lower.includes('slate')) return true;
+                return false;
+            };
+
+            const isReplaceableStockImage = (url) => {
+                if (!url) return true;
+                const lower = url.toLowerCase();
+                // We use picsum as a guaranteed placeholder; replace it if we can find a better relevant image.
+                return lower.includes('picsum.photos/seed/verticalchooser-init-');
+            };
+
+            const tmdbMoviePosters = (Array.isArray(movies) ? movies : [])
+                .map(m => m?.imageUrl || '')
+                .filter(u => typeof u === 'string' && u.includes('image.tmdb.org'));
+
+            const pools = {
+                // Prefer IMDB/TMDB posters when available, then fall back to Commons film posters.
+                movie: [...tmdbMoviePosters, ...filmPosters],
+                romantic: filmPosters,
+                concert: [...concertPosters, ...albumCovers],
+                museum: exhibitionPosters,
+                theatre: theatrePosters,
+                sports: sportsPosters,
+                restaurant: parisRestaurantsImages,
+                generic: eventPosters.length ? eventPosters : randomCommons,
+                random: randomCommons
+            };
+
+            const pickFromPool = (() => {
+                const idx = new Map(Object.keys(pools).map(k => [k, 0]));
+                return (key, used) => {
+                    const pool = (pools[key] && pools[key].length) ? pools[key]
+                        : (pools.generic && pools.generic.length ? pools.generic : pools.random);
+                    if (!pool || pool.length === 0) return '';
+                    let i = idx.get(key) ?? 0;
+                    let tries = 0;
+                    while (tries < pool.length) {
+                        const url = pool[i % pool.length];
+                        i++;
+                        tries++;
+                        const k = imageKey(url);
+                        if (!k || used.has(k) || isBadImageUrl(url)) continue;
+                        idx.set(key, i);
+                        return url;
+                    }
+                    idx.set(key, i);
+                    return '';
+                };
+            })();
+
+            const squares = gridContainer.querySelectorAll('.square');
+            const used = new Set(); // image keys
+            for (let i = 0; i < allEvents.length; i++) {
+                const ev = allEvents[i];
+                if (ev.type === 'calendar') {
+                    const k = imageKey(ev.imageUrl);
+                    if (k) used.add(k);
+                    continue;
+                }
+
+                const current = ev.imageUrl;
+                const currentKey = imageKey(current);
+                const isDuplicate = currentKey && used.has(currentKey);
+                const shouldTryUpgrade = isReplaceableStockImage(current);
+                const mustReplace = isBadImageUrl(current) || (!currentKey) || isDuplicate;
+
+                // If current image is good and unique, keep it.
+                // If it's our stock placeholder, try to upgrade to something more relevant (but keep placeholder if we can't).
+                if (!mustReplace && !shouldTryUpgrade) {
+                    used.add(currentKey);
+                    continue;
+                }
+
+                const key = ev.type === 'movie' ? 'movie'
+                    : ev.type === 'concert' ? 'concert'
+                    : ev.type === 'museum' ? 'museum'
+                    : ev.type === 'theatre' ? 'theatre'
+                    : ev.type === 'sports' ? 'sports'
+                    : ev.type === 'romantic' ? 'romantic'
+                    : ev.type === 'kids' ? 'random'
+                    : ev.type === 'restaurant' ? 'restaurant'
+                    : 'random';
+
+                // Prefer relevant pools, but if we still can't find something, use a random Commons image.
+                const replacement =
+                    pickFromPool(key, used) ||
+                    pickFromPool('generic', used) ||
+                    pickFromPool('random', used);
+
+                // If we're only trying to upgrade a stock placeholder and couldn't find a replacement, keep the placeholder.
+                if (!replacement && shouldTryUpgrade && currentKey && !isDuplicate) {
+                    used.add(currentKey);
+                    continue;
+                }
+
+                // Final fallback if offline / Commons unavailable
+                const finalReplacement = replacement || `https://picsum.photos/seed/verticalchooser-${i}/500/500`;
+                const finalKey = imageKey(finalReplacement);
+                if (finalKey) used.add(finalKey);
+
+                ev.imageUrl = finalReplacement;
+                const squareEl = squares[i];
+                if (squareEl) squareEl.style.backgroundImage = `url("${finalReplacement}")`;
+            }
+
+            // Enforce the requested title templates for music events (concert tiles),
+            // even after scraping/hydration has changed titles.
+            applyConcertTitleTemplates();
+            applySportsTitleTemplates();
+            applyEventSchedules();
+
+            // Refresh centerline title + visibility rules based on updated data
+            updateRowPositions();
+        }
+
+        // Scroll with mouse drag
+        let startY = 0;
+        let startX = 0;
+        let startScrollOffset = 0;
+        let startRowTops = []; // Store initial top positions of all rows when drag starts
+        let startContainerTop = 0; // Store initial container top position
+        let activePointerId = null; // Track active pointer for touch/stylus
+        let pointerDownTime = 0;
+        let pointerDownCalendarEl = null;
+
+        function beginDrag(clientY, clientX = 0) {
+            isDragging = true;
+            startY = clientY;
+            startX = clientX;
+            startScrollOffset = scrollOffset;
+            // Capture which row is currently at center when drag starts
+            const baseCenterRowIndex = Math.floor(rows / 2);
+            const scrollInRows = scrollOffset / baseHeight;
+            dragStartCenterRowIndex = Math.floor(baseCenterRowIndex - scrollInRows);
+            dragStartCenterRowIndex = Math.max(0, Math.min(rows - 1, dragStartCenterRowIndex));
+            // Store initial top positions of all rows
+            startRowTops = rowWrappers.map(wrapper => parseFloat(wrapper.style.top) || 0);
+            // Store initial container top position
+            startContainerTop = parseFloat(gridContainer.style.top) || 0;
+            frame.style.cursor = 'grabbing';
+        }
+
+        function updateDrag(clientY) {
+            const deltaY = clientY - startY;
+            
+            // Only update if there's actual movement (content should not move on pointerdown)
+            // Content must move exactly 1:1 with drag - 10px drag = 10px content movement
+            if (Math.abs(deltaY) > 0) {
+                // Therefore: scrollOffset = startScrollOffset + deltaY (exactly 1:1)
+                scrollOffset = startScrollOffset + deltaY;
+                updateRowPositions();
+            }
+        }
+
+        function endDragAndSnap() {
+            // IMPORTANT: determine the intersected row using the *current drag layout*.
+            // If we flip isDragging=false first, the layout/scales change and we'd pick the wrong row.
+            updateRowPositions();
+            const targetRowIndex = findRowAtCenterline();
+            if (targetRowIndex === -1) {
+                isDragging = false;
+                frame.style.cursor = 'default';
+                dragStartCenterRowIndex = null;
+                return;
+            }
+
+            isDragging = false;
+            frame.style.cursor = 'default';
+
+            const baseCenterRowIndex = Math.floor(rows / 2);
+            const targetScrollOffset = (baseCenterRowIndex - targetRowIndex) * baseHeight;
+            const startScroll = scrollOffset;
+            const scrollDistance = targetScrollOffset - startScroll;
+
+            // If already centered, just finalize state
+            if (Math.abs(scrollDistance) < 0.01) {
+                scrollOffset = targetScrollOffset;
+                dragStartCenterRowIndex = null;
+                updateRowPositions();
+                return;
+            }
+
+            isSnapping = true;
+            const animationDuration = 250;
+            const animationStartTime = performance.now();
+
+            function animate(currentTime) {
+                const elapsed = currentTime - animationStartTime;
+                const progress = Math.min(elapsed / animationDuration, 1);
+                const easeOut = 1 - Math.pow(1 - progress, 3);
+
+                scrollOffset = startScroll + scrollDistance * easeOut;
+                updateRowPositions();
+
+                if (progress < 1) {
+                    requestAnimationFrame(animate);
+                } else {
+                    scrollOffset = targetScrollOffset;
+                    isSnapping = false;
+                    dragStartCenterRowIndex = null;
+                    updateRowPositions();
+                }
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // Pointer events (touch + pen + mouse) for Surface / touchscreens
+        frame.addEventListener('pointerdown', (e) => {
+            // Only start a new drag if we don't already have an active pointer
+            if (activePointerId !== null || isKeyboardScrolling || isSnapping) return;
+            // For mouse pointers, require left button; for touch/pen, allow
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            
+            activePointerId = e.pointerId;
+            try { frame.setPointerCapture(activePointerId); } catch {}
+            pointerDownTime = performance.now();
+            pointerDownCalendarEl = e.target?.closest ? e.target.closest('.square.calendar') : null;
+            beginDrag(e.clientY, e.clientX);
+            e.preventDefault();
+            e.stopPropagation();
+        });
+
+        frame.addEventListener('pointermove', (e) => {
+            if (!isDragging || activePointerId === null || e.pointerId !== activePointerId) return;
+            updateDrag(e.clientY);
+            e.preventDefault();
+            e.stopPropagation();
+        });
+
+        const endPointerDrag = (e) => {
+            if (!isDragging || activePointerId === null) return;
+            if (e && e.pointerId !== activePointerId) return;
+            try { frame.releasePointerCapture(activePointerId); } catch {}
+            activePointerId = null;
+
+            // Treat a short, tiny-movement interaction on a calendar tile as a "tap" selection.
+            if (pointerDownCalendarEl && e) {
+                const dt = performance.now() - pointerDownTime;
+                const dx = Math.abs(e.clientX - startX);
+                const dy = Math.abs(e.clientY - startY);
+                if (dt < 400 && dx < 8 && dy < 8) {
+                    selectCalendarTile(pointerDownCalendarEl);
+                }
+            }
+            pointerDownCalendarEl = null;
+
+            endDragAndSnap();
+        };
+
+        frame.addEventListener('pointerup', endPointerDrag);
+        frame.addEventListener('pointercancel', endPointerDrag);
+
+        // Mouse fallback (kept for older browsers); ignore if a pointer drag is active
+        frame.addEventListener('mousedown', (e) => {
+            if (activePointerId !== null || isKeyboardScrolling || isSnapping) return;
+            if (e.button === 0) { // Left mouse button
+                beginDrag(e.clientY, e.clientX);
+                e.preventDefault();
+                e.stopPropagation();
+                return false;
+            }
+        });
+        
+        // Prevent text selection during drag
+        frame.addEventListener('selectstart', (e) => {
+            if (isDragging) {
+                e.preventDefault();
+                return false;
+            }
+        });
+        
+        frame.addEventListener('dragstart', (e) => {
+            e.preventDefault();
+            return false;
+        });
+
+        frame.addEventListener('mousemove', (e) => {
+            if (activePointerId !== null) return;
+            if (isDragging) {
+                e.preventDefault();
+                e.stopPropagation();
+                updateDrag(e.clientY);
+                return false;
+            }
+        });
+        
+        // Function to animate scrolling by one row (move + zoom + smooth reveal)
+        function scrollByOneRow(direction) {
+            // direction: 'up' or 'down'
+            if (isKeyboardScrolling || isDragging || isSnapping) {
+                return; // Don't allow keyboard scrolling during drag or snap
+            }
+            
+            // Find the current center row
+            const currentCenterRowIndex = findRowAtCenterline();
+            if (currentCenterRowIndex === -1) {
+                return;
+            }
+            
+            // Calculate target row index
+            // Up arrow: move content up → higher row index moves to center
+            // Down arrow: move content down → lower row index moves to center
+            const targetRowIndex = direction === 'up'
+                ? Math.min(rows - 1, currentCenterRowIndex + 1)
+                : Math.max(0, currentCenterRowIndex - 1);
+            
+            // If we're already at the edge, don't scroll
+            if (targetRowIndex === currentCenterRowIndex) {
+                return;
+            }
+            
+            const baseCenterRowIndex = Math.floor(rows / 2);
+            const startScrollOffset = scrollOffset;
+            const targetScrollOffset = (baseCenterRowIndex - targetRowIndex) * baseHeight;
+            
+            const parsePx = (value, fallback = 0) => {
+                const n = parseFloat(value);
+                return Number.isFinite(n) ? n : fallback;
+            };
+            
+            const getScaleFromTransform = (transformValue) => {
+                const t = transformValue || '';
+                const m = t.match(/scale\(([^)]+)\)/) || t.match(/scaleY\(([^)]+)\)/);
+                if (!m) return 1;
+                const n = parseFloat(m[1]);
+                return Number.isFinite(n) ? n : 1;
+            };
+            
+            const captureLayout = () => ({
+                containerTop: parsePx(gridContainer.style.top, 0),
+                containerHeight: parsePx(gridContainer.style.height, 0),
+                rows: rowWrappers.map(wrapper => ({
+                    top: parsePx(wrapper.style.top, 0),
+                    left: parsePx(wrapper.style.left, 0),
+                    scale: getScaleFromTransform(wrapper.style.transform)
+                }))
+            });
+            
+            // Snapshot the real "start" layout
+            updateRowPositions();
+            const startLayout = captureLayout();
+            
+            // Snapshot the real "end" layout by temporarily moving scrollOffset
+            scrollOffset = targetScrollOffset;
+            updateRowPositions();
+            const endLayout = captureLayout();
+            
+            // Restore the real start state before animating
+            scrollOffset = startScrollOffset;
+            updateRowPositions();
+            
+            // All rows show all tiles; no special reveal/hide needed.
+            
+            // Animate over 0.25 seconds
+            const animationDuration = 250;
+            const animationStartTime = performance.now();
+            isKeyboardScrolling = true;
+
+            // Keep headings aligned to the same global X as non-center rows
+            const centerTileWidth = 150 * 1.5; // 225px
+            const nonCenterTileWidth = centerTileWidth * 0.5; // 112.5px
+            const headingGlobalX = (centerTileWidth / 2) - (nonCenterTileWidth / 2); // 56.25px
+            
+            function animate(currentTime) {
+                const elapsed = currentTime - animationStartTime;
+                const progress = Math.min(elapsed / animationDuration, 1);
+                
+                // Smooth easing function (ease-out cubic)
+                const easeOut = 1 - Math.pow(1 - progress, 3);
+                
+                // Keep scrollOffset coherent (even though we tween styles directly)
+                scrollOffset = startScrollOffset + (targetScrollOffset - startScrollOffset) * easeOut;
+                
+                // Interpolate container positioning
+                const containerTop = startLayout.containerTop + (endLayout.containerTop - startLayout.containerTop) * easeOut;
+                const containerHeight = startLayout.containerHeight + (endLayout.containerHeight - startLayout.containerHeight) * easeOut;
+                gridContainer.style.top = `${containerTop}px`;
+                gridContainer.style.height = `${containerHeight}px`;
+                
+                // Interpolate each row's top/left/scale between the two real layouts
+                for (let i = 0; i < rowWrappers.length; i++) {
+                    const wrapper = rowWrappers[i];
+                    const s = startLayout.rows[i];
+                    const e = endLayout.rows[i];
+                    if (!wrapper || !s || !e) continue;
+                    
+                    const top = s.top + (e.top - s.top) * easeOut;
+                    const left = s.left + (e.left - s.left) * easeOut;
+                    const scale = s.scale + (e.scale - s.scale) * easeOut;
+                    
+                    wrapper.style.top = `${top}px`;
+                    wrapper.style.left = `${left}px`;
+                    wrapper.style.transformOrigin = 'top left';
+                    wrapper.style.transform = `scale(${scale})`;
+                    wrapper.style.zIndex = `${Math.round(scale * 1000)}`;
+                    const content = rowContents[i];
+                    if (content) {
+                        const safeScale = scale !== 0 ? scale : 1;
+                        content.style.transform = `translateX(${(rowScrollX[i] || 0) / safeScale}px)`;
+                    }
+                    
+                    // Keep row headings readable by counter-scaling
+                    const heading = wrapper.querySelector('.row-heading');
+                    if (heading) {
+                        const safeScale = scale !== 0 ? scale : 1;
+                        const counterScale = 1 / safeScale;
+                        heading.style.transform = `scale(${counterScale})`;
+                        heading.style.transformOrigin = 'top left';
+                        // Keep heading at constant global X while wrapper moves/scales
+                        heading.style.left = `${(headingGlobalX - left) / safeScale}px`;
+                    }
+                }
+                
+                // Update centerline title midway through the transition
+                if (centerlineTitle) {
+                    const activeRowIndex = progress < 0.5 ? currentCenterRowIndex : targetRowIndex;
+                    const centerRowEventIndex = activeRowIndex * cols;
+                    if (centerRowEventIndex >= 0 && centerRowEventIndex < allEvents.length) {
+                        centerlineTitle.textContent = allEvents[centerRowEventIndex].title;
+                    }
+                }
+                
+                if (progress < 1) {
+                    requestAnimationFrame(animate);
+                } else {
+                    // Animation complete - snap to exact target layout/state and clean overrides
+                    scrollOffset = targetScrollOffset;
+                    isKeyboardScrolling = false;
+                    updateRowPositions();
+                }
+            }
+            
+            requestAnimationFrame(animate);
+        }
+        
+        // Keyboard event listeners
+        window.addEventListener('keydown', (e) => {
+            // Only handle arrow keys if not typing in an input field
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
+                return;
+            }
+            
+            if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                scrollByOneRow('up');
+            } else if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                scrollByOneRow('down');
+            } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                // Horizontal scroll the currently centered row
+                if (isDragging || isSnapping || isKeyboardScrolling) return;
+                const centerRowIndex = findRowAtCenterline();
+                if (centerRowIndex === -1) return;
+                e.preventDefault();
+
+                const centerTileWidth = 150 * 1.5; // 225px
+                const step = centerTileWidth;
+                const dir = (e.key === 'ArrowRight') ? -1 : 1; // right arrow reveals tiles to the right
+                const startX = rowScrollX[centerRowIndex] || 0;
+                const targetX = clampRowScroll(centerRowIndex, startX + dir * step);
+
+                const duration = 250;
+                const t0 = performance.now();
+
+                function animate(t) {
+                    const p = Math.min((t - t0) / duration, 1);
+                    const easeOut = 1 - Math.pow(1 - p, 3);
+                    rowScrollX[centerRowIndex] = startX + (targetX - startX) * easeOut;
+                    updateRowPositions();
+                    if (p < 1) requestAnimationFrame(animate);
+                }
+                requestAnimationFrame(animate);
+            }
+        });
+
+        // Function to calculate snap position - finds the scrollOffset that puts a row exactly at center
+        // This now uses findRowAtCenterline() for consistency
+        function calculateSnapPosition() {
+            const baseCenterRowIndex = Math.floor(rows / 2); // center row index
+            const targetRowIndex = findRowAtCenterline();
+            
+            if (targetRowIndex === -1) {
+                return scrollOffset; // Return current position if no row found
+            }
+            
+            // Calculate the exact scrollOffset that puts targetRowIndex at center
+            // If targetRowIndex is at center, then: centerRowLogicalIndex = targetRowIndex
+            // So: baseCenterRowIndex - scrollInRows = targetRowIndex
+            // So: scrollInRows = baseCenterRowIndex - targetRowIndex
+            // So: scrollOffset = (baseCenterRowIndex - targetRowIndex) * baseHeight
+            const snapScrollOffset = (baseCenterRowIndex - targetRowIndex) * baseHeight;
+            
+            return snapScrollOffset;
+        }
+
+        // Function to find which row visually intersects the centerline RIGHT NOW
+        // This uses getBoundingClientRect to get the exact rendered positions
+        function findRowAtCenterline() {
+            const frameCenter = 2532 / 2; // 1266px - center of frame (always fixed)
+            const frameRect = frame.getBoundingClientRect();
+            const frameCenterAbsolute = frameRect.top + frameCenter;
+            
+            // Find the row whose bounding box intersects the centerline
+            // Use strict bounding box check: row.top < centerline AND row.bottom > centerline
+            for (let i = 0; i < rows; i++) {
+                const wrapper = rowWrappers[i];
+                const rowRect = wrapper.getBoundingClientRect();
+                
+                // Strict bounding box intersection: rowRect.top < centerline AND rowRect.bottom > centerline
+                if (rowRect.top < frameCenterAbsolute && rowRect.bottom > frameCenterAbsolute) {
+                    return i; // Found the intersecting row
+                }
+            }
+            
+            // Fallback if no row intersects (shouldn't happen, but use closest edge)
+            let closestDistance = Infinity;
+            let closestRowIndex = -1;
+            for (let i = 0; i < rows; i++) {
+                const wrapper = rowWrappers[i];
+                const rowRect = wrapper.getBoundingClientRect();
+                // Use the closest edge distance as fallback
+                const distanceToTop = Math.abs(rowRect.top - frameCenterAbsolute);
+                const distanceToBottom = Math.abs(rowRect.bottom - frameCenterAbsolute);
+                const minDistance = Math.min(distanceToTop, distanceToBottom);
+                if (minDistance < closestDistance) {
+                    closestDistance = minDistance;
+                    closestRowIndex = i;
+                }
+            }
+            return closestRowIndex;
+        }
+
+        // Function to animate to snap position
+        function snapToPosition() {
+            isSnapping = true;
+            
+            // CRITICAL: Find which row visually intersects the centerline at THIS MOMENT
+            // This must be done AFTER the final drag update has been applied
+            const targetRowIndex = findRowAtCenterline();
+            
+            if (targetRowIndex === -1) {
+                console.error('Could not find row at centerline');
+                isSnapping = false;
+                dragStartCenterRowIndex = null; // Reset
+                return;
+            }
+            
+            // If the center row hasn't changed, no animation needed
+            if (dragStartCenterRowIndex === null || targetRowIndex === dragStartCenterRowIndex) {
+                // Just ensure correct positioning
+                const baseCenterRowIndex = Math.floor(rows / 2);
+                const targetScrollOffset = (baseCenterRowIndex - targetRowIndex) * baseHeight;
+                scrollOffset = targetScrollOffset;
+                updateRowPositions(targetRowIndex);
+                isSnapping = false;
+                dragStartCenterRowIndex = null; // Reset
+                return;
+            }
+            
+            // We have a new center row - animate both old and new simultaneously
+            const oldCenterRowWrapper = rowWrappers[dragStartCenterRowIndex];
+            const newCenterRowWrapper = rowWrappers[targetRowIndex];
+            
+            const centerTileWidth = 150 * 1.5; // 225px for square tiles
+            const smallHeight = centerTileWidth; // 225px (will be scaled to 0.5x = 112.5px visual)
+            const largeHeight = centerTileWidth; // 225px
+            const smallTileWidth = centerTileWidth; // 225px (will be scaled to 0.5x = 112.5px visual)
+            const largeTileWidth = centerTileWidth; // 225px
+            const smallScale = 0.5;
+            const largeScale = 1.0;
+            
+            // Calculate target scrollOffset to put targetRowIndex at center
+            const baseCenterRowIndex = Math.floor(rows / 2);
+            const targetScrollOffset = (baseCenterRowIndex - targetRowIndex) * baseHeight;
+            
+            const startScroll = scrollOffset;
+            const scrollDistance = targetScrollOffset - startScroll;
+            
+            // Calculate horizontal offset for non-center rows
+            const horizontalOffset = (centerTileWidth / 2) - ((centerTileWidth * smallScale) / 2); // 56.25px
+            
+            // Capture starting positions of both rows BEFORE animation starts
+            // Use getBoundingClientRect to get actual current positions relative to gridContainer
+            const gridContainerRect = gridContainer.getBoundingClientRect();
+            const oldCenterRowRect = oldCenterRowWrapper.getBoundingClientRect();
+            const newCenterRowRect = newCenterRowWrapper.getBoundingClientRect();
+            
+            const startOldCenterRowLeft = oldCenterRowRect.left - gridContainerRect.left;
+            const startOldCenterRowTop = oldCenterRowRect.top - gridContainerRect.top;
+            const startNewCenterRowLeft = newCenterRowRect.left - gridContainerRect.left;
+            const startNewCenterRowTop = newCenterRowRect.top - gridContainerRect.top;
+            
+            // Calculate final positions
+            // With transform-origin: top left, positions are based on top-left corner
+            const frameCenter = 2532 / 2;
+            const finalNewCenterRowVisualHeight = largeHeight * largeScale; // Will be largeHeight * 1.0 = largeHeight
+            const finalNewCenterRowTop = frameCenter - finalNewCenterRowVisualHeight / 2;
+            const finalNewCenterRowLeft = 0; // Center row is at left: 0
+            
+            const oldCenterRowFinalVisualHeight = smallHeight * smallScale; // Will be smallHeight * 0.5
+            const finalOldCenterRowTop = dragStartCenterRowIndex < targetRowIndex 
+                ? finalNewCenterRowTop - rowSpacing - oldCenterRowFinalVisualHeight
+                : finalNewCenterRowTop + finalNewCenterRowVisualHeight + rowSpacing;
+            const finalOldCenterRowLeft = horizontalOffset;
+            
+            // Animate both scaling and scrolling simultaneously over 1s
+            const animationDuration = 1000; // 1 second
+            const animationStartTime = performance.now();
+            
+            function animate(currentTime) {
+                const elapsed = currentTime - animationStartTime;
+                const progress = Math.min(elapsed / animationDuration, 1);
+                
+                // Smooth easing function (ease-out cubic)
+                const easeOut = 1 - Math.pow(1 - progress, 3);
+                
+                // Calculate horizontal offset for non-center rows
+                const centerTileWidth = 150 * 1.5; // 225px
+                const nonCenterTileWidth = centerTileWidth * 0.5; // 112.5px (0.5x of center tiles)
+                const horizontalOffset = (centerTileWidth / 2) - (nonCenterTileWidth / 2); // 56.25px
+                
+                // Animate old center row: large → small
+                const oldHeight = largeHeight + (smallHeight - largeHeight) * easeOut;
+                const oldTileWidth = largeTileWidth + (smallTileWidth - largeTileWidth) * easeOut;
+                const oldScale = largeScale + (smallScale - largeScale) * easeOut;
+                
+                oldCenterRowWrapper.style.height = `${oldHeight}px`;
+                oldCenterRowWrapper.style.transform = `scale(${oldScale})`;
+                oldCenterRowWrapper.style.gridTemplateColumns = `repeat(${cols}, ${oldTileWidth}px)`;
+                oldCenterRowWrapper.style.width = `${cols * oldTileWidth}px`;
+                oldCenterRowWrapper.style.transformOrigin = 'top left';
+                
+                // Animate new center row: small → large
+                const newHeight = smallHeight + (largeHeight - smallHeight) * easeOut;
+                const newTileWidth = smallTileWidth + (largeTileWidth - smallTileWidth) * easeOut;
+                const newScale = smallScale + (largeScale - smallScale) * easeOut;
+                
+                newCenterRowWrapper.style.height = `${newHeight}px`;
+                newCenterRowWrapper.style.transform = `scale(${newScale})`;
+                newCenterRowWrapper.style.gridTemplateColumns = `repeat(${cols}, ${newTileWidth}px)`;
+                newCenterRowWrapper.style.width = `${cols * newTileWidth}px`;
+                newCenterRowWrapper.style.transformOrigin = 'top left';
+                
+                // Animate scrollOffset to gradually move the target row to center
+                scrollOffset = startScroll + scrollDistance * easeOut;
+                
+                // Animate positions from starting positions to final positions
+                // This prevents the "pop" where rows jump to wrong positions at animation start
+                const newCenterRowTop = startNewCenterRowTop + (finalNewCenterRowTop - startNewCenterRowTop) * easeOut;
+                const newCenterRowLeft = startNewCenterRowLeft + (finalNewCenterRowLeft - startNewCenterRowLeft) * easeOut;
+                newCenterRowWrapper.style.top = `${newCenterRowTop}px`;
+                newCenterRowWrapper.style.left = `${newCenterRowLeft}px`;
+                
+                const oldCenterRowTop = startOldCenterRowTop + (finalOldCenterRowTop - startOldCenterRowTop) * easeOut;
+                const oldCenterRowLeft = startOldCenterRowLeft + (finalOldCenterRowLeft - startOldCenterRowLeft) * easeOut;
+                oldCenterRowWrapper.style.top = `${oldCenterRowTop}px`;
+                oldCenterRowWrapper.style.left = `${oldCenterRowLeft}px`;
+                
+                // Position all other rows manually, preserving their current scales
+                let currentY = newCenterRowTop;
+                for (let i = targetRowIndex - 1; i >= 0; i--) {
+                    if (i === dragStartCenterRowIndex) continue; // Skip old center row, already positioned
+                    const distance = targetRowIndex - i;
+                    const scale = getScaleForPosition(-distance);
+                    const height = getHeightForPosition(-distance);
+                    currentY -= (height + rowSpacing);
+                    const wrapper = rowWrappers[i];
+                    wrapper.style.transform = `translateX(${rowScrollX[i] || 0}px) scale(${scale})`;
+                    wrapper.style.transformOrigin = 'top left';
+                    wrapper.style.top = `${currentY}px`;
+                    wrapper.style.left = `${horizontalOffset}px`;
+                    wrapper.style.height = `${centerTileWidth}px`;
+                    wrapper.style.gridTemplateColumns = `repeat(${cols}, ${centerTileWidth}px)`;
+                    wrapper.style.width = `${cols * centerTileWidth}px`;
+                }
+                
+                currentY = newCenterRowTop + newHeight;
+                for (let i = targetRowIndex + 1; i < rows; i++) {
+                    if (i === dragStartCenterRowIndex) continue; // Skip old center row, already positioned
+                    currentY += rowSpacing;
+                    const distance = i - targetRowIndex;
+                    const scale = getScaleForPosition(distance);
+                    const height = getHeightForPosition(distance);
+                    const wrapper = rowWrappers[i];
+                    wrapper.style.transform = `translateX(${rowScrollX[i] || 0}px) scale(${scale})`;
+                    wrapper.style.transformOrigin = 'top left';
+                    wrapper.style.top = `${currentY}px`;
+                    wrapper.style.left = `${horizontalOffset}px`;
+                    wrapper.style.height = `${centerTileWidth}px`;
+                    wrapper.style.gridTemplateColumns = `repeat(${cols}, ${centerTileWidth}px)`;
+                    wrapper.style.width = `${cols * centerTileWidth}px`;
+                    currentY += height;
+                }
+                
+                // Update headings during animation with counter-scaling
+                rowWrappers.forEach((wrapper, index) => {
+                    const heading = wrapper.querySelector('.row-heading');
+                    if (heading) {
+                        const headingText = getRowHeading(index);
+                        heading.textContent = headingText;
+                        // Counter-scale heading to keep it at full size
+                        let currentScale = 1;
+                        if (index === dragStartCenterRowIndex) {
+                            currentScale = oldScale; // Old center row being scaled down
+                        } else if (index === targetRowIndex) {
+                            currentScale = newScale; // New center row being scaled up
+                        } else {
+                            // Other rows maintain their scale
+                            const distance = Math.abs(index - targetRowIndex);
+                            currentScale = getScaleForPosition(distance);
+                        }
+                        if (currentScale !== 1) {
+                            heading.style.transform = `scale(${1 / currentScale})`;
+                            heading.style.transformOrigin = 'top left';
+                        } else {
+                            heading.style.transform = 'scale(1)';
+                        }
+
+                        // Keep heading at a constant global X while wrapper left/scale animate.
+                        const wrapperLeft = parseFloat(wrapper.style.left) || 0;
+                        const safeScale = currentScale !== 0 ? currentScale : 1;
+                        heading.style.left = `${(horizontalOffset - wrapperLeft) / safeScale}px`;
+                    }
+                });
+                
+                // Update centerline title during animation
+                const centerlineTitle = document.getElementById('centerlineTitle');
+                if (centerlineTitle && newCenterRowWrapper) {
+                    const firstSquare = newCenterRowWrapper.querySelector('.square');
+                    if (firstSquare) {
+                        centerlineTitle.textContent = firstSquare.getAttribute('data-title') || '';
+                    }
+                }
+                
+                if (progress < 1) {
+                    requestAnimationFrame(animate);
+                } else {
+                    // Animation complete - ensure exact snap position
+                    scrollOffset = targetScrollOffset;
+                    
+                    // Set final values
+                    oldCenterRowWrapper.style.height = `${smallHeight}px`;
+                    oldCenterRowWrapper.style.transform = `scale(${smallScale})`;
+                    oldCenterRowWrapper.style.gridTemplateColumns = `repeat(${cols}, ${smallTileWidth}px)`;
+                    oldCenterRowWrapper.style.width = `${cols * smallTileWidth}px`;
+                    oldCenterRowWrapper.style.left = `${horizontalOffset}px`;
+                    oldCenterRowWrapper.style.transformOrigin = 'top left';
+                    
+                    newCenterRowWrapper.style.height = `${largeHeight}px`;
+                    newCenterRowWrapper.style.transform = `scale(${largeScale})`;
+                    newCenterRowWrapper.style.gridTemplateColumns = `repeat(${cols}, ${largeTileWidth}px)`;
+                    newCenterRowWrapper.style.width = `${cols * largeTileWidth}px`;
+                    newCenterRowWrapper.style.left = '0px';
+                    newCenterRowWrapper.style.transformOrigin = 'top left';
+                    
+                    // Force center row to be exactly at frameCenter
+                    const frameCenter = 2532 / 2;
+                    const centerRowTop = frameCenter - largeHeight / 2;
+                    newCenterRowWrapper.style.top = `${centerRowTop}px`;
+                    
+                    // Recalculate all other rows relative to the correctly positioned center row
+                    const centerTileWidthFinal = 150 * 1.5; // 225px
+                    const nonCenterTileWidthFinal = centerTileWidthFinal * 0.5; // 112.5px (0.5x of center tiles)
+                    const horizontalOffsetFinal = (centerTileWidthFinal / 2) - (nonCenterTileWidthFinal / 2); // 56.25px
+                    
+                    let currentY = centerRowTop;
+                    for (let i = targetRowIndex - 1; i >= 0; i--) {
+                        const distance = targetRowIndex - i;
+                        const scale = getScaleForPosition(-distance);
+                        const height = getHeightForPosition(-distance);
+                        currentY -= (height + rowSpacing);
+                        const wrapper = rowWrappers[i];
+                        wrapper.style.transform = `scale(${scale})`;
+                        wrapper.style.transformOrigin = 'top left';
+                        const content = rowContents[i];
+                        if (content) {
+                            const safeScale = scale !== 0 ? scale : 1;
+                            content.style.transform = `translateX(${(rowScrollX[i] || 0) / safeScale}px)`;
+                        }
+                        wrapper.style.top = `${currentY}px`;
+                        wrapper.style.left = `${horizontalOffsetFinal}px`;
+                        wrapper.style.height = `${centerTileWidthFinal}px`; // Use center tile width so scale(0.5) gives 112.5px visual
+                        wrapper.style.gridTemplateColumns = `repeat(${cols}, ${centerTileWidthFinal}px)`;
+                        wrapper.style.width = `${cols * centerTileWidthFinal}px`;
+                    }
+                    
+                    currentY = centerRowTop + largeHeight;
+                    for (let i = targetRowIndex + 1; i < rows; i++) {
+                        currentY += rowSpacing;
+                        const distance = i - targetRowIndex;
+                        const scale = getScaleForPosition(distance);
+                        const height = getHeightForPosition(distance);
+                        const wrapper = rowWrappers[i];
+                        wrapper.style.transform = `scale(${scale})`;
+                        wrapper.style.transformOrigin = 'top left';
+                        const content = rowContents[i];
+                        if (content) {
+                            const safeScale = scale !== 0 ? scale : 1;
+                            content.style.transform = `translateX(${(rowScrollX[i] || 0) / safeScale}px)`;
+                        }
+                        wrapper.style.top = `${currentY}px`;
+                        wrapper.style.left = `${horizontalOffsetFinal}px`;
+                        wrapper.style.height = `${centerTileWidthFinal}px`; // Use center tile width so scale(0.5) gives 112.5px visual
+                        wrapper.style.gridTemplateColumns = `repeat(${cols}, ${centerTileWidthFinal}px)`;
+                        wrapper.style.width = `${cols * centerTileWidthFinal}px`;
+                        currentY += height;
+                    }
+                    
+                    // Update title and visibility
+                    updateRowPositions(targetRowIndex);
+                    
+                    isSnapping = false;
+                    dragStartCenterRowIndex = null; // Reset
+                }
+            }
+            
+            // Start animation
+            requestAnimationFrame(animate);
+        }
+
+        frame.addEventListener('mouseup', () => {
+            if (activePointerId !== null) return;
+            if (isDragging) {
+                endDragAndSnap();
+            }
+        });
+
+        frame.addEventListener('mouseleave', () => {
+            if (activePointerId !== null) return;
+            if (isDragging) {
+                endDragAndSnap();
+            }
+        });
+
+    </script>
+</body>
+</html>
