@@ -297,7 +297,7 @@
             left: 0;
             right: 0;
             bottom: 0;
-            background: rgba(173, 216, 230, 0.95);
+            background: rgba(173, 216, 230, 0);
             z-index: 2000;
             display: none;
             align-items: center;
@@ -305,10 +305,14 @@
             padding: 20px;
             overflow-y: auto;
             cursor: pointer;
+            opacity: 0;
+            transition: background 0.3s ease, opacity 0.3s ease;
         }
         
         .detail-panel.active {
             display: flex;
+            background: rgba(173, 216, 230, 0.95);
+            opacity: 1;
         }
         
         .detail-panel-content {
@@ -324,6 +328,7 @@
             display: flex;
             flex-direction: column;
             overflow-y: auto;
+            transform-origin: center center;
         }
         
         .detail-panel-content > * {
@@ -450,6 +455,14 @@
         
         .detail-panel-button-icon {
             font-size: 18px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .detail-panel-button-icon svg {
+            width: 18px;
+            height: 18px;
         }
         
         .detail-panel-button.save {
@@ -488,7 +501,12 @@
                     <span>Save</span>
                 </button>
                 <button class="detail-panel-button" id="detailPanelShare">
-                    <span class="detail-panel-button-icon">🔗</span>
+                    <span class="detail-panel-button-icon">
+                        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect x="3" y="9" width="8" height="8" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M11 7L15 3M15 3L15 7M15 3L11 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </span>
                     <span>Share</span>
                 </button>
                 <button class="detail-panel-button" id="detailPanelCalendar">
@@ -1865,20 +1883,31 @@
             return null;
         }
         
+        // Store the source tile position for animation
+        let detailPanelSourceTile = null;
+        let detailPanelSourceRect = null;
+        
         // Function to show detail panel for an event
         function showDetailPanel(eventIndex) {
             if (eventIndex < 0 || eventIndex >= allEvents.length) return;
             
             const event = allEvents[eventIndex];
             const panel = document.getElementById('detailPanel');
+            const panelContent = panel.querySelector('.detail-panel-content');
             const panelImage = document.getElementById('detailPanelImage');
             const panelTitle = document.getElementById('detailPanelTitle');
             const panelSubtitle = document.getElementById('detailPanelSubtitle');
             const panelDateTime = document.getElementById('detailPanelDateTime');
             const panelDescription = document.getElementById('detailPanelDescription');
             
-            // Get the tile to extract datetime info and font
+            // Get the tile to extract datetime info and font, and get its position
             const tile = gridContainer.querySelector(`.square[data-index="${eventIndex}"]`);
+            if (!tile) return;
+            
+            // Store source tile and its position for animation
+            detailPanelSourceTile = tile;
+            detailPanelSourceRect = tile.getBoundingClientRect();
+            
             const datetimeEl = tile?.querySelector('.square-datetime');
             const datetimeText = datetimeEl?.textContent || '';
             
@@ -1905,14 +1934,105 @@
                 panelTitle.classList.remove('has-logo');
             }
             
-            // Show panel
+            // Show panel and make it visible to measure
+            panel.style.display = 'flex';
+            panel.style.opacity = '1';
+            panel.style.background = 'rgba(173, 216, 230, 0.95)';
             panel.classList.add('active');
+            
+            // Make panel content visible but transparent to measure
+            panelContent.style.opacity = '0';
+            panelContent.style.transform = 'scale(1)';
+            
+            // Force layout calculation
+            panelContent.offsetHeight;
+            
+            // Get target position (center of screen) - panel content is centered
+            const viewportCenterX = window.innerWidth / 2;
+            const viewportCenterY = window.innerHeight / 2;
+            
+            // Get panel content dimensions (it's centered, so measure it)
+            const targetRect = panelContent.getBoundingClientRect();
+            
+            // Calculate source position (tile center)
+            const sourceCenterX = detailPanelSourceRect.left + detailPanelSourceRect.width / 2;
+            const sourceCenterY = detailPanelSourceRect.top + detailPanelSourceRect.height / 2;
+            
+            // Calculate transforms
+            // Scale from tile size to panel content size
+            const sourceScale = Math.min(
+                detailPanelSourceRect.width / targetRect.width,
+                detailPanelSourceRect.height / targetRect.height
+            );
+            // Translate from tile center to viewport center
+            const sourceX = sourceCenterX - viewportCenterX;
+            const sourceY = sourceCenterY - viewportCenterY;
+            
+            // Set initial transform (from tile) - no transition yet
+            panelContent.style.transition = 'none';
+            panelContent.style.transform = `translate(${sourceX}px, ${sourceY}px) scale(${sourceScale})`;
+            
+            // Force reflow to apply initial transform
+            panelContent.offsetHeight;
+            
+            // Animate to final position
+            requestAnimationFrame(() => {
+                panelContent.style.transition = 'transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.4s ease';
+                panelContent.style.transform = 'translate(0, 0) scale(1)';
+                panelContent.style.opacity = '1';
+            });
         }
         
         // Function to hide detail panel
         function hideDetailPanel() {
             const panel = document.getElementById('detailPanel');
+            const panelContent = panel.querySelector('.detail-panel-content');
+            
+            if (!detailPanelSourceRect || !detailPanelSourceTile) {
+                // Fallback: just hide without animation
+                panel.classList.remove('active');
+                panel.style.display = 'none';
+                return;
+            }
+            
+            // Get current panel content position (it's centered)
+            const currentRect = panelContent.getBoundingClientRect();
+            const viewportCenterX = window.innerWidth / 2;
+            const viewportCenterY = window.innerHeight / 2;
+            
+            // Calculate target position (back to tile)
+            const targetCenterX = detailPanelSourceRect.left + detailPanelSourceRect.width / 2;
+            const targetCenterY = detailPanelSourceRect.top + detailPanelSourceRect.height / 2;
+            const targetScale = Math.min(
+                detailPanelSourceRect.width / currentRect.width,
+                detailPanelSourceRect.height / currentRect.height
+            );
+            const targetX = targetCenterX - viewportCenterX;
+            const targetY = targetCenterY - viewportCenterY;
+            
+            // Animate back to tile
+            panelContent.style.transition = 'transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.4s ease';
+            panelContent.style.transform = `translate(${targetX}px, ${targetY}px) scale(${targetScale})`;
+            panelContent.style.opacity = '0';
+            
+            // Animate background
+            panel.style.transition = 'background 0.4s ease, opacity 0.4s ease';
+            panel.style.background = 'rgba(173, 216, 230, 0)';
+            panel.style.opacity = '0';
+            
+            // Remove active class and hide after animation
             panel.classList.remove('active');
+            setTimeout(() => {
+                panel.style.display = 'none';
+                panelContent.style.transition = '';
+                panelContent.style.transform = '';
+                panelContent.style.opacity = '';
+                panel.style.transition = '';
+                panel.style.background = '';
+                panel.style.opacity = '';
+                detailPanelSourceTile = null;
+                detailPanelSourceRect = null;
+            }, 400);
         }
         
         gridContainer.addEventListener('click', (e) => {
@@ -2019,6 +2139,10 @@
         let hasDragged = false; // Track if any drag occurred to prevent click events
         let tilePointerDownTime = 0; // Track when pointerdown happened on a tile
         let tilePointerDownIndex = -1; // Track which tile was pressed
+        let tilePointerDownX = 0; // Track X position on pointerdown
+        let tilePointerDownY = 0; // Track Y position on pointerdown
+        let frameSkippedPointerId = null; // Track if frame skipped this pointer (tentative horizontal drag)
+        let frameSkippedTileIndex = -1; // Track which tile was pressed when frame skipped
 
         gridContainer.addEventListener('pointerdown', (e) => {
             const tile = e.target?.closest ? e.target.closest('.square') : null;
@@ -2029,6 +2153,8 @@
             // Track when and which tile was pressed for time-based click detection
             tilePointerDownTime = performance.now();
             tilePointerDownIndex = parseInt(tile.dataset.index || '-1', 10);
+            tilePointerDownX = e.clientX;
+            tilePointerDownY = e.clientY;
             updateDragIndicatorDebug('no drag', 'pointerdown');
             
             // Clear any stale horizontal drag state for this pointer
@@ -2227,12 +2353,18 @@
         const endHorizontal = (e) => {
             // Clear tentative horizontal drag
             if (tentativeHorizontalPointerId !== null && (!e || e.pointerId === tentativeHorizontalPointerId)) {
+                const pointerIdToCheck = tentativeHorizontalPointerId;
                 tentativeHorizontalPointerId = null;
                 tentativeHorizontalRowIndex = -1;
                 // If we never committed to a drag, reset hasDragged
                 if (!horizontalDragCommitted && horizontalPointerId === null) {
                     hasDragged = false;
                     updateDragIndicator('no drag');
+                    // Clear frame skip state if this was the pointer that caused it
+                    if (frameSkippedPointerId === pointerIdToCheck) {
+                        frameSkippedPointerId = null;
+                        frameSkippedTileIndex = -1;
+                    }
                 }
             }
             
@@ -2336,7 +2468,41 @@
                 snapAnimationStartTime = null;
             }
         };
-        gridContainer.addEventListener('pointerup', endHorizontal);
+        gridContainer.addEventListener('pointerup', (e) => {
+            // Check if this was a click (no drag, quick interaction)
+            const tile = e.target?.closest ? e.target.closest('.square') : null;
+            if (tile && !tile.classList.contains('calendar')) {
+                const eventIndex = parseInt(tile.dataset.index || '-1', 10);
+                const pointerUpTime = performance.now();
+                const timeSinceDown = tilePointerDownTime > 0 ? (pointerUpTime - tilePointerDownTime) : 0;
+                const distanceX = Math.abs(e.clientX - tilePointerDownX);
+                const distanceY = Math.abs(e.clientY - tilePointerDownY);
+                const totalDistance = Math.sqrt(distanceX * distanceX + distanceY * distanceY);
+                
+                // If it was a quick tap (< 200ms) with minimal movement (< 5px) and no drag occurred, treat as click
+                const isClick = !hasDragged && 
+                               timeSinceDown < 200 && 
+                               totalDistance < 5 && 
+                               eventIndex === tilePointerDownIndex &&
+                               eventIndex >= 0;
+                
+                if (isClick) {
+                    // Handle click directly here
+                    showDetailPanel(eventIndex);
+                    // Clear state
+                    hasDragged = false;
+                    tilePointerDownTime = 0;
+                    tilePointerDownIndex = -1;
+                    frameSkippedPointerId = null;
+                    frameSkippedTileIndex = -1;
+                    // Don't call endHorizontal for clicks
+                    return;
+                }
+            }
+            
+            // Normal pointerup handling for drags
+            endHorizontal(e);
+        });
         gridContainer.addEventListener('pointercancel', (e) => {
             // On cancel, clear all horizontal state immediately
             if (tentativeHorizontalPointerId === e.pointerId) {
@@ -2414,11 +2580,23 @@
                 const containerTop = parseFloat(gridContainer.style.top) || 0;
                 const frameCenterLocal = frameCenter - containerTop; // convert frame-space center to container-space
 
-                // Determine the two rows we are transitioning between (based on continuous logical center).
-                const lowerIndex = Math.max(0, Math.min(rows - 1, Math.floor(centerRowLogicalIndex)));
-                const upperIndex = Math.max(0, Math.min(rows - 1, lowerIndex + 1));
-                const rawT = centerRowLogicalIndex - lowerIndex;
-                const t = (upperIndex === lowerIndex) ? 0 : Math.max(0, Math.min(1, rawT));
+                // Determine the two rows we are transitioning between.
+                // If forceCenterRowIndex is set (during snap animation), use that as the center.
+                // Otherwise, use the continuous logical center based on scrollOffset.
+                let lowerIndex, upperIndex, t;
+                if (forceCenterRowIndex !== null && isSnapping) {
+                    // During snap animation, use the target row as the center
+                    // The target row should be fully centered (scale 1), all others scale 0.5
+                    lowerIndex = Math.max(0, Math.min(rows - 1, forceCenterRowIndex));
+                    upperIndex = lowerIndex; // No transition, just the target row
+                    t = 1; // Target row is fully centered
+                } else {
+                    // Normal drag: use continuous logical center
+                    lowerIndex = Math.max(0, Math.min(rows - 1, Math.floor(centerRowLogicalIndex)));
+                    upperIndex = Math.max(0, Math.min(rows - 1, lowerIndex + 1));
+                    const rawT = centerRowLogicalIndex - lowerIndex;
+                    t = (upperIndex === lowerIndex) ? 0 : Math.max(0, Math.min(1, rawT));
+                }
 
                 const scaleForRow = (i) => {
                     if (upperIndex === lowerIndex) return (i === lowerIndex ? 1 : 0.5);
@@ -3196,9 +3374,9 @@
         }
 
         function endDragAndSnap() {
-            // IMPORTANT: determine the intersected row using the *current drag layout*.
-            // If we flip isDragging=false first, the layout/scales change and we'd pick the wrong row.
-            updateRowPositions();
+            // IMPORTANT: Do NOT call updateRowPositions() here - keep current visual state
+            // Calculate which row intersects the centerline using current drag state
+            // We need to find the row that's currently visually at the centerline
             const targetRowIndex = findRowAtCenterline();
             if (targetRowIndex === -1) {
                 // Clear all drag state
@@ -3212,27 +3390,38 @@
                 // Ensure isSnapping is cleared
                 isSnapping = false;
                 snapAnimationStartTime = null;
+                updateRowPositions();
                 return;
             }
 
-            // ALWAYS clear isDragging when ending drag
-            isDragging = false;
-            frame.style.cursor = 'default';
-            // Ensure frozenScrollOffset is cleared
-            if (frozenScrollOffset !== null) {
-                frozenScrollOffset = null;
-            }
-            // Clear drag start state
-            dragStartCenterRowIndex = null;
-
+            // Calculate target positions
             const baseCenterRowIndex = Math.floor(rows / 2);
             const targetScrollOffset = (baseCenterRowIndex - targetRowIndex) * baseHeight;
             const startScroll = scrollOffset;
             const scrollDistance = targetScrollOffset - startScroll;
 
-            // If already centered, just finalize state
-            if (Math.abs(scrollDistance) < 0.01) {
+            // Calculate target horizontal scroll positions for all rows
+            // Each row should have its leftmost cell at the leftmost position (scrollX = 0)
+            const startRowScrollX = rowScrollX.slice(); // Copy current horizontal scroll positions
+            const targetRowScrollX = new Array(rows).fill(0); // All rows scroll to 0 (leftmost position)
+
+            // If already centered both vertically and horizontally, just finalize state
+            let needsAnimation = Math.abs(scrollDistance) > 0.01;
+            for (let i = 0; i < rows; i++) {
+                if (Math.abs(startRowScrollX[i] - targetRowScrollX[i]) > 0.01) {
+                    needsAnimation = true;
+                    break;
+                }
+            }
+
+            if (!needsAnimation) {
                 scrollOffset = targetScrollOffset;
+                for (let i = 0; i < rows; i++) {
+                    rowScrollX[i] = targetRowScrollX[i];
+                }
+                // Now clear drag state
+                isDragging = false;
+                frame.style.cursor = 'default';
                 dragStartCenterRowIndex = null;
                 // Ensure frozenScrollOffset is cleared
                 if (frozenScrollOffset !== null) {
@@ -3244,6 +3433,12 @@
                 return;
             }
 
+            // CRITICAL: Keep isDragging=true and dragStartCenterRowIndex set during animation
+            // This ensures updateRowPositions() uses the drag layout code path throughout
+            // Set dragStartCenterRowIndex to the target row so the animation knows which row to center
+            // This prevents any other row from jumping into the centerline position
+            const originalDragStartCenterRowIndex = dragStartCenterRowIndex;
+            dragStartCenterRowIndex = targetRowIndex; // Use target row for animation
             isSnapping = true;
             snapAnimationStartTime = performance.now();
             const animationDuration = 400;
@@ -3254,13 +3449,33 @@
                 const progress = Math.min(elapsed / animationDuration, 1);
                 const easeOut = 1 - Math.pow(1 - progress, 3);
 
+                // Animate vertical scroll
                 scrollOffset = startScroll + scrollDistance * easeOut;
-                updateRowPositions();
+                
+                // Animate horizontal scroll for all rows
+                for (let i = 0; i < rows; i++) {
+                    const startX = startRowScrollX[i] || 0;
+                    const targetX = targetRowScrollX[i] || 0;
+                    rowScrollX[i] = startX + (targetX - startX) * easeOut;
+                }
+                
+                // Update positions using drag layout code path (isDragging is still true)
+                // Pass targetRowIndex to force that row to be centered during animation
+                updateRowPositions(targetRowIndex);
 
                 if (progress < 1) {
                     requestAnimationFrame(animate);
                 } else {
+                    // Animation complete - set final values
                     scrollOffset = targetScrollOffset;
+                    for (let i = 0; i < rows; i++) {
+                        rowScrollX[i] = targetRowScrollX[i];
+                    }
+                    
+                    // NOW clear drag state AFTER setting final positions but BEFORE final updateRowPositions
+                    // This ensures the final update uses the static layout code path
+                    isDragging = false;
+                    frame.style.cursor = 'default';
                     isSnapping = false;
                     snapAnimationStartTime = null;
                     dragStartCenterRowIndex = null;
@@ -3268,6 +3483,7 @@
                     if (frozenScrollOffset !== null) {
                         frozenScrollOffset = null;
                     }
+                    // Final update with static layout
                     updateRowPositions();
                 }
             }
@@ -3284,9 +3500,23 @@
             // so tentativeHorizontalPointerId should already be set if it's a tile click
             if (tentativeHorizontalPointerId !== null && tentativeHorizontalPointerId === e.pointerId) {
                 // Don't capture pointer or start vertical drag - let gridContainer handle horizontal drag
+                // But track this so we can handle clicks on pointerup
+                const tile = e.target?.closest ? e.target.closest('.square') : null;
+                if (tile && !tile.classList.contains('calendar')) {
+                    frameSkippedPointerId = e.pointerId;
+                    frameSkippedTileIndex = parseInt(tile.dataset.index || '-1', 10);
+                    tilePointerDownTime = performance.now();
+                    tilePointerDownIndex = frameSkippedTileIndex;
+                    tilePointerDownX = e.clientX;
+                    tilePointerDownY = e.clientY;
+                }
                 updateDragIndicatorDebug('frame skip', `tentative horizontal pid:${e.pointerId}`);
                 return; // Exit early - don't capture pointer or process vertical drag
             }
+            
+            // Reset frame skip tracking
+            frameSkippedPointerId = null;
+            frameSkippedTileIndex = -1;
             
             // Reset drag tracking for new interaction (only if not on a tile, since tile handler will reset it)
             const tile = e.target?.closest ? e.target.closest('.square') : null;
@@ -3297,6 +3527,8 @@
                 // Track time for tile clicks even when handled by frame
                 tilePointerDownTime = performance.now();
                 tilePointerDownIndex = parseInt(tile.dataset.index || '-1', 10);
+                tilePointerDownX = e.clientX;
+                tilePointerDownY = e.clientY;
             }
             
             // Clear any stale vertical drag state for this pointer
@@ -3504,7 +3736,35 @@
             }
         };
 
-        frame.addEventListener('pointerup', endPointerDrag);
+        frame.addEventListener('pointerup', (e) => {
+            // If frame skipped this pointer (tentative horizontal drag that never committed), treat as click
+            if (frameSkippedPointerId === e.pointerId && frameSkippedTileIndex >= 0) {
+                // Check if it was a quick interaction (no drag committed)
+                const pointerUpTime = performance.now();
+                const timeSinceDown = tilePointerDownTime > 0 ? (pointerUpTime - tilePointerDownTime) : 0;
+                const distanceX = Math.abs(e.clientX - tilePointerDownX);
+                const distanceY = Math.abs(e.clientY - tilePointerDownY);
+                const totalDistance = Math.sqrt(distanceX * distanceX + distanceY * distanceY);
+                const isQuickClick = !hasDragged && 
+                                    timeSinceDown < 200 && 
+                                    totalDistance < 5;
+                
+                if (isQuickClick) {
+                    // This was a click - show detail panel
+                    showDetailPanel(frameSkippedTileIndex);
+                    // Clear state
+                    frameSkippedPointerId = null;
+                    frameSkippedTileIndex = -1;
+                    tilePointerDownTime = 0;
+                    tilePointerDownIndex = -1;
+                    hasDragged = false;
+                    return;
+                }
+            }
+            
+            // Normal pointerup handling
+            endPointerDrag(e);
+        });
         frame.addEventListener('pointercancel', (e) => {
             // On cancel, clear all vertical state immediately
             if (tentativeVerticalPointerId === e.pointerId || activePointerId === e.pointerId) {
