@@ -2515,21 +2515,33 @@
             const isQuickClick = tilePointerDownTime > 0 && timeSinceDown < 200 && eventIndex === tilePointerDownIndex;
             
             // Don't handle click if a drag occurred AND it wasn't a quick click
-            // But be more forgiving: if tilePointerDownTime wasn't set (e.g., trackpad), allow click if no drag
-            if (hasDragged && !isQuickClick && tilePointerDownTime > 0) {
+            // But be more forgiving: if tilePointerDownTime wasn't set (e.g., mouse/trackpad), allow click if no significant drag
+            if (hasSignificantDrag && !isQuickClick && tilePointerDownTime > 0) {
                 hasDragged = false; // Reset for next interaction
+                hasSignificantDrag = false;
+                return;
+            }
+            
+            // If no significant drag occurred, treat as click (even if hasDragged is true due to tiny movements)
+            if (!hasSignificantDrag) {
+                // Reset for next interaction
+                hasDragged = false;
+                hasSignificantDrag = false;
+                tilePointerDownTime = 0;
+                tilePointerDownIndex = -1;
+                
+                // Handle event tile clicks (non-calendar tiles)
+                if (eventIndex >= 0) {
+                    showDetailPanel(eventIndex);
+                }
                 return;
             }
             
             // Reset for next interaction
             hasDragged = false;
+            hasSignificantDrag = false;
             tilePointerDownTime = 0;
             tilePointerDownIndex = -1;
-            
-            // Handle event tile clicks (non-calendar tiles)
-            if (eventIndex >= 0) {
-                showDetailPanel(eventIndex);
-            }
         });
         
         // Click anywhere on panel backdrop to dismiss (not on content)
@@ -4385,6 +4397,19 @@
             if (e.button === 0) { // Left mouse button
                 activePointerId = 'mouse'; // Use a special ID for mouse
                 pointerDownTime = performance.now();
+                
+                // Track tile information for click detection
+                const tile = e.target?.closest ? e.target.closest('.square') : null;
+                if (tile) {
+                    tilePointerDownTime = performance.now();
+                    tilePointerDownIndex = parseInt(tile.dataset.index || '-1', 10);
+                    tilePointerDownX = e.clientX;
+                    tilePointerDownY = e.clientY;
+                    // Reset drag tracking for new interaction
+                    hasDragged = false;
+                    hasSignificantDrag = false;
+                }
+                
                 pointerDownCalendarEl = e.target?.closest ? e.target.closest('.square.calendar') : null;
                 beginDrag(e.clientY, e.clientX);
                 e.preventDefault();
@@ -5026,8 +5051,70 @@
             requestAnimationFrame(animate);
         }
 
-        frame.addEventListener('mouseup', () => {
+        frame.addEventListener('mouseup', (e) => {
             if (activePointerId !== 'mouse') return;
+            
+            // Check for clicks on tiles (similar to pointerup handler)
+            const tile = e.target?.closest ? e.target.closest('.square') : null;
+            
+            // Handle calendar tile clicks first - they should always be clickable
+            if (tile && tile.classList.contains('calendar')) {
+                selectCalendarTile(tile);
+                // Clear state
+                hasDragged = false;
+                hasSignificantDrag = false;
+                tilePointerDownTime = 0;
+                tilePointerDownIndex = -1;
+                pointerDownCalendarEl = null;
+                activePointerId = null;
+                if (isDragging) {
+                    endDragAndSnap();
+                } else {
+                    // Clear tentative vertical drag if it exists
+                    if (tentativeVerticalPointerId !== null) {
+                        tentativeVerticalPointerId = null;
+                    }
+                }
+                return;
+            }
+            
+            // Check if this was a click (no significant drag)
+            if (tile && !tile.classList.contains('calendar') && !hasSignificantDrag) {
+                const eventIndex = parseInt(tile.dataset.index || '-1', 10);
+                if (eventIndex >= 0) {
+                    const pointerUpTime = performance.now();
+                    const timeSinceDown = tilePointerDownTime > 0 ? (pointerUpTime - tilePointerDownTime) : 0;
+                    const distanceX = tilePointerDownTime > 0 ? Math.abs(e.clientX - tilePointerDownX) : 0;
+                    const distanceY = tilePointerDownTime > 0 ? Math.abs(e.clientY - tilePointerDownY) : 0;
+                    const totalDistance = Math.sqrt(distanceX * distanceX + distanceY * distanceY);
+                    
+                    // Very forgiving: if no significant drag occurred, allow click
+                    const isClick = (!hasSignificantDrag) && 
+                                   (tilePointerDownTime === 0 || timeSinceDown < 500) && // Very generous time tolerance
+                                   (tilePointerDownTime === 0 || totalDistance < 15); // Very generous distance tolerance
+                    
+                    if (isClick) {
+                        // Handle click directly here
+                        showDetailPanel(eventIndex);
+                        // Clear state
+                        hasDragged = false;
+                        hasSignificantDrag = false;
+                        tilePointerDownTime = 0;
+                        tilePointerDownIndex = -1;
+                        activePointerId = null;
+                        if (isDragging) {
+                            endDragAndSnap();
+                        } else {
+                            // Clear tentative vertical drag if it exists
+                            if (tentativeVerticalPointerId !== null) {
+                                tentativeVerticalPointerId = null;
+                            }
+                        }
+                        return;
+                    }
+                }
+            }
+            
             // Clear tentative vertical drag if it exists
             if (tentativeVerticalPointerId !== null) {
                 tentativeVerticalPointerId = null;
