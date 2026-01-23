@@ -6,7 +6,7 @@
     <title>Grid Viewer</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cinzel:wght@600&family=Inter:wght@600;700&family=Nunito:wght@700;800&family=Oswald:wght@600&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cinzel:wght@600&family=Inter:wght@600;700&family=Nunito:wght@700;800&family=Oswald:wght@600&family=Playfair+Display:wght@600;700&family=Montserrat:wght@700;800&family=Raleway:wght@700;800&family=Merriweather:wght@700&family=Lora:wght@700&family=Roboto+Slab:wght@700&family=Poppins:wght@700;800&family=Source+Sans+Pro:wght@700&family=Open+Sans:wght@700;800&display=swap" rel="stylesheet">
     <style>
         * {
             margin: 0;
@@ -134,10 +134,14 @@
         /* Thematic title fonts (titles only) */
         .square.movie { --title-font: 'Bebas Neue', Impact, 'Arial Narrow', Arial, sans-serif; }
         .square.concert { --title-font: 'Oswald', 'Inter', system-ui, sans-serif; }
-        .square.sports { --title-font: 'Oswald', 'Inter', system-ui, sans-serif; }
-        .square.theatre, .square.museum { --title-font: 'Cinzel', Georgia, serif; }
-        .square.romantic, .square.restaurant { --title-font: 'Playfair Display', Georgia, serif; }
-        .square.kids, .square.class, .square.workshop { --title-font: 'Nunito', 'Inter', system-ui, sans-serif; }
+        .square.sports { --title-font: 'Montserrat', 'Oswald', 'Inter', system-ui, sans-serif; }
+        .square.theatre { --title-font: 'Cinzel', Georgia, serif; }
+        .square.museum { --title-font: 'Merriweather', 'Cinzel', Georgia, serif; }
+        .square.romantic { --title-font: 'Playfair Display', Georgia, serif; }
+        .square.restaurant { --title-font: 'Lora', 'Playfair Display', Georgia, serif; }
+        .square.kids { --title-font: 'Nunito', 'Inter', system-ui, sans-serif; }
+        .square.class { --title-font: 'Poppins', 'Nunito', 'Inter', system-ui, sans-serif; }
+        .square.workshop { --title-font: 'Raleway', 'Nunito', 'Inter', system-ui, sans-serif; }
 
         /* Calendar tiles: use the background image as the primary UI */
         .square.calendar {
@@ -286,6 +290,159 @@
             max-width: 300px;
             text-align: right;
         }
+        
+        .detail-panel {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(173, 216, 230, 0.95);
+            z-index: 2000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+            overflow-y: auto;
+            cursor: pointer;
+        }
+        
+        .detail-panel.active {
+            display: flex;
+        }
+        
+        .detail-panel-content {
+            max-width: 900px;
+            width: 100%;
+            background: #e6f3f8;
+            border-radius: 12px;
+            padding: 40px;
+            cursor: default;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            position: relative;
+        }
+        
+        .detail-panel-content > * {
+            cursor: default;
+        }
+        
+        .detail-panel-close {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.1);
+            border: 2px solid #333;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 24px;
+            color: #333;
+            transition: all 0.2s;
+        }
+        
+        .detail-panel-close:hover {
+            background: rgba(0, 0, 0, 0.2);
+            transform: scale(1.1);
+        }
+        
+        .detail-panel-image {
+            width: 100%;
+            aspect-ratio: 16/9;
+            object-fit: cover;
+            border-radius: 8px;
+            margin-bottom: 30px;
+        }
+        
+        .detail-panel-title {
+            font-size: 42px;
+            font-weight: 700;
+            color: #1a1a1a;
+            margin-bottom: 10px;
+            /* Font will be set dynamically based on event type */
+        }
+        
+        .detail-panel-title.has-logo {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .detail-panel-logo {
+            max-height: 60px;
+            max-width: 200px;
+            object-fit: contain;
+        }
+        
+        .detail-panel-subtitle {
+            font-size: 20px;
+            color: #555;
+            margin-bottom: 20px;
+        }
+        
+        .detail-panel-datetime {
+            font-size: 18px;
+            color: #666;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid rgba(0, 0, 0, 0.2);
+        }
+        
+        .detail-panel-description {
+            font-size: 18px;
+            line-height: 1.6;
+            color: #333;
+            margin-bottom: 40px;
+        }
+        
+        .detail-panel-actions {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            padding-top: 20px;
+            border-top: 1px solid rgba(0, 0, 0, 0.2);
+        }
+        
+        .detail-panel-button {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 24px;
+            border-radius: 8px;
+            border: 2px solid #333;
+            background: rgba(255, 255, 255, 0.8);
+            color: #1a1a1a;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .detail-panel-button:hover {
+            background: rgba(255, 255, 255, 1);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+        
+        .detail-panel-button:active {
+            transform: translateY(0);
+        }
+        
+        .detail-panel-button-icon {
+            font-size: 18px;
+        }
+        
+        .detail-panel-button.save {
+            border-color: #e91e63;
+            color: #e91e63;
+        }
+        
+        .detail-panel-button.save:hover {
+            background: rgba(233, 30, 99, 0.1);
+        }
     </style>
 </head>
 <body>
@@ -299,12 +456,56 @@
     </div>
 
     <div class="centerline-title" id="centerlineTitle"></div>
+    
+    <div class="detail-panel" id="detailPanel">
+        <div class="detail-panel-content">
+            <button class="detail-panel-close" id="detailPanelClose" aria-label="Close">×</button>
+            <img class="detail-panel-image" id="detailPanelImage" src="" alt="">
+            <h1 class="detail-panel-title" id="detailPanelTitle"></h1>
+            <div class="detail-panel-subtitle" id="detailPanelSubtitle"></div>
+            <div class="detail-panel-datetime" id="detailPanelDateTime"></div>
+            <div class="detail-panel-description" id="detailPanelDescription"></div>
+            <div class="detail-panel-actions">
+                <button class="detail-panel-button save" id="detailPanelSave">
+                    <span class="detail-panel-button-icon">❤️</span>
+                    <span>Save</span>
+                </button>
+                <button class="detail-panel-button" id="detailPanelShare">
+                    <span class="detail-panel-button-icon">🔗</span>
+                    <span>Share</span>
+                </button>
+                <button class="detail-panel-button" id="detailPanelCalendar">
+                    <span class="detail-panel-button-icon">📅</span>
+                    <span>Add to Calendar</span>
+                </button>
+            </div>
+        </div>
+    </div>
 
     <script src="js/content.js"></script>
     <script>
         const gridContainer = document.getElementById('gridContainer');
         const container = document.getElementById('container');
         const centerlineTitle = document.getElementById('centerlineTitle');
+        
+        // Drag indicator function
+        function updateDragIndicator(state) {
+            if (centerlineTitle) {
+                centerlineTitle.textContent = state;
+            }
+        }
+        
+        // Debug function to show drag state
+        function updateDragIndicatorDebug(state, extra = '') {
+            if (centerlineTitle) {
+                const debug = extra ? ` (${extra})` : '';
+                centerlineTitle.textContent = `${state}${debug}`;
+            }
+        }
+        
+        // Initialize drag indicator
+        updateDragIndicator('no drag');
+        
         const Content = window.VerticalChooserContent;
         if (!Content) {
             throw new Error('Missing content. Expected window.VerticalChooserContent from js/content.js');
@@ -537,10 +738,44 @@
 
                 let whenText = '';
 
-                if (ev.type === 'museum') {
-                    // Museums are always ongoing
-                    const hours = hoursOptions[Math.floor(rng() * hoursOptions.length)];
-                    whenText = `Ongoing\n${hours}`;
+                if (ev.type === 'museum' || ev.type === 'restaurant') {
+                    // Museums and restaurants: show opening hours (open today or closed today)
+                    const currentHour = now.getHours();
+                    const dayOfWeek = now.getDay(); // 0 = Sunday, 6 = Saturday
+                    
+                    // Determine if open or closed (museums often closed Mon/Tue, restaurants vary)
+                    let isOpen = true;
+                    if (ev.type === 'museum') {
+                        // Museums: often closed on Mondays, sometimes Tuesdays
+                        isOpen = !(dayOfWeek === 1 || (dayOfWeek === 2 && rng() < 0.3));
+                    } else {
+                        // Restaurants: rarely closed, but sometimes on Sundays or Mondays
+                        isOpen = !((dayOfWeek === 0 || dayOfWeek === 1) && rng() < 0.2);
+                    }
+                    
+                    if (isOpen) {
+                        // Generate opening hours (24-hour format for display)
+                        let openHour, closeHour;
+                        if (ev.type === 'museum') {
+                            // Museums: typically 10-18 or 11-19
+                            openHour = 10 + Math.floor(rng() * 2); // 10-11
+                            closeHour = 18 + Math.floor(rng() * 2); // 18-19
+                        } else {
+                            // Restaurants: typically 11-22 or 12-23, sometimes 17-23 (dinner only)
+                            if (rng() < 0.2) {
+                                // Dinner only
+                                openHour = 17;
+                                closeHour = 22 + Math.floor(rng() * 2); // 22-23
+                            } else {
+                                // Full day
+                                openHour = 11 + Math.floor(rng() * 2); // 11-12
+                                closeHour = 21 + Math.floor(rng() * 3); // 21-23
+                            }
+                        }
+                        whenText = `open today ${openHour}-${closeHour}`;
+                    } else {
+                        whenText = 'closed today';
+                    }
                 } else if (ev.type === 'exhibition') {
                     // Exhibitions: date range + hours
                     // For TONIGHT row, ensure the range includes today.
@@ -1391,9 +1626,10 @@
 
         // Store all events for dynamic positioning
         const baseHeight = 150;
-        const rowSpacing = 5; // Space between rows in pixels
+        const rowSpacing = 2; // Space between rows in pixels
         // Start centered on the "FOR YOU" row (index 5), even though rows changed.
         let scrollOffset = baseHeight; // Tracks how much we've scrolled
+        let frozenScrollOffset = null; // When horizontal drag is active, freeze vertical scroll
         const frame = document.getElementById('frame');
         
         // Scroll with mouse drag - declare these before updateRowPositions uses them
@@ -1401,6 +1637,27 @@
         let isSnapping = false; // Track if we're in snap animation
         let isKeyboardScrolling = false; // Track if we're in keyboard scroll animation
         let dragStartCenterRowIndex = null; // Track which row was center when drag started
+        let snapAnimationStartTime = null; // Track when snap animation started
+        
+        // Safety mechanism: clear stuck drag states after a timeout
+        setInterval(() => {
+            // If isSnapping has been true for more than 2 seconds, something went wrong - clear it
+            if (isSnapping && snapAnimationStartTime !== null) {
+                const elapsed = performance.now() - snapAnimationStartTime;
+                if (elapsed > 2000) {
+                    console.warn('Clearing stuck isSnapping state');
+                    isSnapping = false;
+                    snapAnimationStartTime = null;
+                }
+            }
+            // If isDragging has been true but no active pointer, clear it
+            if (isDragging && activePointerId === null && horizontalPointerId === null) {
+                console.warn('Clearing stuck isDragging state');
+                isDragging = false;
+                frame.style.cursor = 'default';
+                dragStartCenterRowIndex = null;
+            }
+        }, 500); // Check every 500ms
         
         // Function to get scale for a position relative to center
         // Center row (distance 0) is 1.5x height, all others are half height
@@ -1465,6 +1722,7 @@
             rowContent.className = 'row-content';
             rowContent.style.display = 'grid';
             rowContent.style.gridTemplateColumns = `repeat(${cols}, 150px)`;
+            rowContent.style.gridTemplateRows = `150px`; // Make tiles square
             rowContent.style.width = `${cols * 150}px`;
             rowWrapper.appendChild(rowContent);
             
@@ -1530,57 +1788,537 @@
 
             const monthIndex = parseInt(el.dataset.monthIndex || '0', 10);
             const year = parseInt(el.dataset.year || '0', 10);
-            const title = `${monthFull[monthIndex] || 'Month'} ${year || ''}`.trim();
-            if (centerlineTitle) centerlineTitle.textContent = title;
+            // Title display removed - using drag indicator instead
         }
 
         // Click support (mouse)
+        // Function to generate a description paragraph for an event
+        function generateEventDescription(event) {
+            const type = event.type || 'event';
+            const title = event.title || 'This event';
+            const subtitle = event.subtitle || '';
+            
+            const descriptions = {
+                movie: `${title}${subtitle ? ` (${subtitle})` : ''} is a captivating cinematic experience that promises to engage audiences with its compelling narrative and visual storytelling. Whether you're a fan of ${subtitle || 'this genre'} or looking for something new, this film offers an immersive escape into its carefully crafted world.`,
+                concert: `${title}${subtitle ? ` - ${subtitle}` : ''} brings an electrifying live music experience that you won't want to miss. The energy and atmosphere of a live performance create unforgettable memories, making this a perfect opportunity to enjoy great music in an exciting setting.`,
+                theatre: `${title}${subtitle ? ` (${subtitle})` : ''} presents a powerful theatrical production that showcases exceptional acting and stagecraft. This live performance offers a unique opportunity to experience storytelling in its most dynamic form, bringing the narrative to life right before your eyes.`,
+                sports: `${title}${subtitle ? ` - ${subtitle}` : ''} promises an exciting display of athleticism and competition. Whether you're a dedicated fan or new to the sport, the energy and intensity of live competition create an atmosphere that's both thrilling and memorable.`,
+                restaurant: `${title}${subtitle ? ` - ${subtitle}` : ''} offers a delightful culinary experience that combines great food with a welcoming atmosphere. Perfect for a special occasion or a casual meal, this dining destination provides an opportunity to savor carefully prepared dishes in a comfortable setting.`,
+                museum: `${title}${subtitle ? ` - ${subtitle}` : ''} invites you to explore fascinating exhibits and collections that tell compelling stories. This cultural destination offers an enriching experience for visitors of all ages, providing insights into art, history, or science in an engaging and educational environment.`,
+                workshop: `${title}${subtitle ? ` - ${subtitle}` : ''} provides a hands-on learning experience where you can develop new skills and creativity. This interactive session offers practical knowledge and the opportunity to create something unique while learning from experienced instructors.`,
+                class: `${title}${subtitle ? ` - ${subtitle}` : ''} offers a structured learning environment where you can improve your skills and meet like-minded people. Whether you're a beginner or looking to advance your abilities, this class provides valuable instruction and a supportive community.`,
+                kids: `${title}${subtitle ? ` - ${subtitle}` : ''} is a family-friendly destination that offers fun and educational experiences for children. This engaging environment provides interactive activities and exhibits designed to spark curiosity and create lasting memories for the whole family.`,
+                romantic: `${title}${subtitle ? ` - ${subtitle}` : ''} provides the perfect setting for a romantic outing. This intimate and charming destination offers an atmosphere that's ideal for couples looking to spend quality time together in a special and memorable way.`
+            };
+            
+            return descriptions[type] || `${title}${subtitle ? ` - ${subtitle}` : ''} offers a unique and engaging experience that's worth exploring. This event provides an opportunity to discover something new and create lasting memories.`;
+        }
+        
+        // Function to get font family for event type
+        function getFontForEventType(eventType) {
+            const fontMap = {
+                'movie': "'Bebas Neue', Impact, 'Arial Narrow', Arial, sans-serif",
+                'concert': "'Oswald', 'Inter', system-ui, sans-serif",
+                'sports': "'Montserrat', 'Oswald', 'Inter', system-ui, sans-serif",
+                'theatre': "'Cinzel', Georgia, serif",
+                'museum': "'Merriweather', 'Cinzel', Georgia, serif",
+                'romantic': "'Playfair Display', Georgia, serif",
+                'restaurant': "'Lora', 'Playfair Display', Georgia, serif",
+                'kids': "'Nunito', 'Inter', system-ui, sans-serif",
+                'class': "'Poppins', 'Nunito', 'Inter', system-ui, sans-serif",
+                'workshop': "'Raleway', 'Nunito', 'Inter', system-ui, sans-serif"
+            };
+            return fontMap[eventType] || "'Inter', system-ui, sans-serif";
+        }
+        
+        // Function to check if event should use a logo (for certain event types or if logoUrl exists)
+        function shouldUseLogo(event) {
+            // Some event types might benefit from logos
+            const logoTypes = ['sports', 'concert', 'workshop'];
+            return logoTypes.includes(event.type) || (event.logoUrl && event.logoUrl.trim());
+        }
+        
+        // Function to generate a simple SVG logo for an event (placeholder)
+        function generateEventLogo(event) {
+            // For now, return null - can be extended to generate SVG logos
+            // or use event.logoUrl if it exists
+            if (event.logoUrl && event.logoUrl.trim()) {
+                return event.logoUrl;
+            }
+            return null;
+        }
+        
+        // Function to show detail panel for an event
+        function showDetailPanel(eventIndex) {
+            if (eventIndex < 0 || eventIndex >= allEvents.length) return;
+            
+            const event = allEvents[eventIndex];
+            const panel = document.getElementById('detailPanel');
+            const panelImage = document.getElementById('detailPanelImage');
+            const panelTitle = document.getElementById('detailPanelTitle');
+            const panelSubtitle = document.getElementById('detailPanelSubtitle');
+            const panelDateTime = document.getElementById('detailPanelDateTime');
+            const panelDescription = document.getElementById('detailPanelDescription');
+            
+            // Get the tile to extract datetime info and font
+            const tile = gridContainer.querySelector(`.square[data-index="${eventIndex}"]`);
+            const datetimeEl = tile?.querySelector('.square-datetime');
+            const datetimeText = datetimeEl?.textContent || '';
+            
+            // Set panel content
+            panelImage.src = event.imageUrl || '';
+            panelImage.alt = event.title || '';
+            panelSubtitle.textContent = event.subtitle || '';
+            panelDateTime.textContent = datetimeText || 'Date and time information';
+            panelDescription.textContent = generateEventDescription(event);
+            
+            // Apply the event's font to the title
+            const fontFamily = getFontForEventType(event.type);
+            panelTitle.style.fontFamily = fontFamily;
+            
+            // Check if we should use a logo
+            const logoUrl = generateEventLogo(event);
+            if (logoUrl) {
+                // Use logo with text
+                panelTitle.innerHTML = `<img src="${logoUrl}" alt="${event.title}" class="detail-panel-logo">${event.title || ''}`;
+                panelTitle.classList.add('has-logo');
+            } else {
+                // Use text only
+                panelTitle.textContent = event.title || '';
+                panelTitle.classList.remove('has-logo');
+            }
+            
+            // Show panel
+            panel.classList.add('active');
+        }
+        
+        // Function to hide detail panel
+        function hideDetailPanel() {
+            const panel = document.getElementById('detailPanel');
+            panel.classList.remove('active');
+        }
+        
         gridContainer.addEventListener('click', (e) => {
-            const target = e.target?.closest ? e.target.closest('.square.calendar') : null;
-            if (!target) return;
-            selectCalendarTile(target);
+            // Don't handle click if a drag occurred
+            if (hasDragged) {
+                hasDragged = false; // Reset for next interaction
+                return;
+            }
+            
+            // Handle calendar tile clicks
+            const calendarTile = e.target?.closest ? e.target.closest('.square.calendar') : null;
+            if (calendarTile) {
+                selectCalendarTile(calendarTile);
+                return;
+            }
+            
+            // Handle event tile clicks (non-calendar tiles)
+            const tile = e.target?.closest ? e.target.closest('.square') : null;
+            if (!tile || tile.classList.contains('calendar')) return;
+            
+            const eventIndex = parseInt(tile.dataset.index || '-1', 10);
+            if (eventIndex >= 0) {
+                showDetailPanel(eventIndex);
+            }
         });
+        
+        // Click anywhere on panel backdrop to dismiss (not on content)
+        const detailPanel = document.getElementById('detailPanel');
+        detailPanel.addEventListener('click', (e) => {
+            // Only dismiss if clicking on the backdrop, not the content
+            if (e.target === detailPanel) {
+                hideDetailPanel();
+            }
+        });
+        
+        // Prevent clicks on content from bubbling up to dismiss
+        const detailPanelContent = document.querySelector('.detail-panel-content');
+        if (detailPanelContent) {
+            detailPanelContent.addEventListener('click', (e) => {
+                e.stopPropagation();
+            });
+        }
+        
+        // Close button handler
+        const detailPanelClose = document.getElementById('detailPanelClose');
+        if (detailPanelClose) {
+            detailPanelClose.addEventListener('click', (e) => {
+                e.stopPropagation();
+                hideDetailPanel();
+            });
+        }
+        
+        // Button handlers (placeholder for now)
+        const detailPanelSave = document.getElementById('detailPanelSave');
+        if (detailPanelSave) {
+            detailPanelSave.addEventListener('click', (e) => {
+                e.stopPropagation();
+                // TODO: Implement save functionality
+                console.log('Save clicked');
+            });
+        }
+        
+        const detailPanelShare = document.getElementById('detailPanelShare');
+        if (detailPanelShare) {
+            detailPanelShare.addEventListener('click', (e) => {
+                e.stopPropagation();
+                // TODO: Implement share functionality
+                console.log('Share clicked');
+            });
+        }
+        
+        const detailPanelCalendar = document.getElementById('detailPanelCalendar');
+        if (detailPanelCalendar) {
+            detailPanelCalendar.addEventListener('click', (e) => {
+                e.stopPropagation();
+                // TODO: Implement calendar functionality
+                console.log('Add to Calendar clicked');
+            });
+        }
 
         // Horizontal row scrolling by dragging a tile (touch/pen/mouse)
         let horizontalPointerId = null;
         let horizontalRowIndex = -1;
         let horizontalStartX = 0;
+        let horizontalStartY = 0;
         let horizontalStartScrollX = 0;
+        let horizontalDragCommitted = false; // Track if we've committed to horizontal scrolling
+        let tentativeHorizontalPointerId = null; // Track pointer that might become horizontal drag
+        let tentativeHorizontalRowIndex = -1;
+        let tentativeHorizontalStartX = 0;
+        let tentativeHorizontalStartY = 0;
+        let tentativeHorizontalStartScrollX = 0;
+        let hasDragged = false; // Track if any drag occurred to prevent click events
+        let tilePointerDownTime = 0; // Track when pointerdown happened on a tile
+        let tilePointerDownIndex = -1; // Track which tile was pressed
 
         gridContainer.addEventListener('pointerdown', (e) => {
             const tile = e.target?.closest ? e.target.closest('.square') : null;
             if (!tile) return;
-            if (horizontalPointerId !== null) return;
+            
+            // Reset drag tracking for new interaction
+            hasDragged = false;
+            // Track when and which tile was pressed for time-based click detection
+            tilePointerDownTime = performance.now();
+            tilePointerDownIndex = parseInt(tile.dataset.index || '-1', 10);
+            updateDragIndicatorDebug('no drag', 'pointerdown');
+            
+            // Clear any stale horizontal drag state for this pointer
+            if (horizontalPointerId === e.pointerId) {
+                horizontalPointerId = null;
+                horizontalRowIndex = -1;
+                horizontalDragCommitted = false;
+            }
+            if (tentativeHorizontalPointerId === e.pointerId) {
+                tentativeHorizontalPointerId = null;
+                tentativeHorizontalRowIndex = -1;
+            }
+            
+            if (horizontalPointerId !== null) return; // Another pointer is dragging horizontally
+            if (tentativeHorizontalPointerId !== null) return; // Another pointer is tentative
 
-            horizontalPointerId = e.pointerId;
-            horizontalRowIndex = parseInt(tile.dataset.row || '-1', 10);
-            horizontalStartX = e.clientX;
-            horizontalStartScrollX = (horizontalRowIndex >= 0 ? (rowScrollX[horizontalRowIndex] || 0) : 0);
+            // Find the row content that contains this tile
+            const rowContent = tile.closest('.row-content');
+            if (!rowContent) return;
+            
+            // Find the row index by checking which rowContents matches
+            let foundRowIndex = -1;
+            for (let i = 0; i < rowContents.length; i++) {
+                if (rowContents[i] === rowContent) {
+                    foundRowIndex = i;
+                    break;
+                }
+            }
+            
+            // Fallback to dataset.row if DOM lookup failed
+            if (foundRowIndex < 0) {
+                foundRowIndex = parseInt(tile.dataset.row || '-1', 10);
+            }
+            
+            if (foundRowIndex < 0 || foundRowIndex >= rows) return; // Invalid row index
 
-            try { gridContainer.setPointerCapture(horizontalPointerId); } catch {}
+            // Store tentative info but don't commit yet
+            tentativeHorizontalPointerId = e.pointerId;
+            tentativeHorizontalRowIndex = foundRowIndex;
+            tentativeHorizontalStartX = e.clientX;
+            tentativeHorizontalStartY = e.clientY;
+            tentativeHorizontalStartScrollX = (rowScrollX[tentativeHorizontalRowIndex] || 0);
+
+            updateDragIndicatorDebug('tentative set', `row:${foundRowIndex} pid:${e.pointerId}`);
+
+            // CRITICAL: Capture the pointer to gridContainer so we receive pointermove events
+            // This prevents the frame from capturing it and stealing our events
+            try { gridContainer.setPointerCapture(e.pointerId); } catch {}
+            
             e.preventDefault();
-            e.stopPropagation(); // don't start vertical drag when grabbing a tile
-        });
+            // Don't call stopPropagation() here - let vertical handler see it if movement is vertical
+        }, true); // Use capture phase to handle before frame handler
 
         gridContainer.addEventListener('pointermove', (e) => {
+            // Check if this is a tentative horizontal drag
+            if (tentativeHorizontalPointerId !== null && e.pointerId === tentativeHorizontalPointerId) {
+                // Debug: confirm we're processing tentative horizontal drag
+                updateDragIndicatorDebug('grid tentative', `pid:${e.pointerId}`);
+                // If pointer was cancelled or released, clear tentative state
+                if (e.type === 'pointercancel' || e.type === 'pointerup') {
+                    tentativeHorizontalPointerId = null;
+                    tentativeHorizontalRowIndex = -1;
+                    return;
+                }
+                e.preventDefault(); // Prevent default to allow smooth scrolling
+                
+                // Calculate distances from ORIGIN (pointerdown position), not from last position
+                const dx = Math.abs(e.clientX - tentativeHorizontalStartX);
+                const dy = Math.abs(e.clientY - tentativeHorizontalStartY);
+                const totalDistance = Math.sqrt(dx * dx + dy * dy);
+                
+                // Debug: show tentative state with origin values to verify we're using the right start point
+                updateDragIndicatorDebug('tentative', `dx:${dx.toFixed(1)} dy:${dy.toFixed(1)} dist:${totalDistance.toFixed(1)} | originY:${tentativeHorizontalStartY.toFixed(1)} currY:${e.clientY.toFixed(1)}`);
+                
+                // Wait until we have at least 6px of movement before deciding
+                if (totalDistance < 6) {
+                    return; // Not enough movement yet
+                }
+                
+                // Now compare directions: lock the axis with less movement, continue on the axis with more movement
+                if (dx > dy) {
+                    // Mark that a drag occurred
+                    hasDragged = true;
+                    
+                    // Determine direction
+                    const dxActual = e.clientX - tentativeHorizontalStartX;
+                    updateDragIndicator(dxActual > 0 ? 'drag right' : 'drag left');
+                    
+                    // Horizontal movement is greater - commit to horizontal scrolling
+                    // Stop any active vertical drag and freeze rows in place
+                    if (isDragging || activePointerId !== null) {
+                        // End vertical drag
+                        isDragging = false;
+                        if (activePointerId !== null) {
+                            try { frame.releasePointerCapture(activePointerId); } catch {}
+                            activePointerId = null;
+                        }
+                        frame.style.cursor = 'default';
+                        dragStartCenterRowIndex = null;
+                        
+                        // Freeze the current scroll offset - rows will stay in this position
+                        frozenScrollOffset = scrollOffset;
+                    } else {
+                        // No vertical drag was active, just freeze current position
+                        frozenScrollOffset = scrollOffset;
+                    }
+                    
+                    // Commit to horizontal - lock Y at start position, continue X movement
+                    horizontalPointerId = tentativeHorizontalPointerId;
+                    horizontalRowIndex = tentativeHorizontalRowIndex;
+                    horizontalStartX = tentativeHorizontalStartX;
+                    horizontalStartY = tentativeHorizontalStartY; // Lock Y
+                    horizontalStartScrollX = tentativeHorizontalStartScrollX;
+                    horizontalDragCommitted = true;
+                    
+                    // Set dragStartCenterRowIndex so updateRowPositions uses the correct code path
+                    if (dragStartCenterRowIndex === null) {
+                        const baseCenterRowIndex = Math.floor(rows / 2);
+                        const scrollInRows = (frozenScrollOffset || scrollOffset) / baseHeight;
+                        dragStartCenterRowIndex = Math.floor(baseCenterRowIndex - scrollInRows);
+                        dragStartCenterRowIndex = Math.max(0, Math.min(rows - 1, dragStartCenterRowIndex));
+                    }
+                    
+                    // Clear tentative
+                    tentativeHorizontalPointerId = null;
+                    tentativeHorizontalRowIndex = -1;
+                    
+                    try { gridContainer.setPointerCapture(horizontalPointerId); } catch {}
+                    e.preventDefault();
+                    e.stopPropagation(); // Now we can stop propagation since we're committed
+                    
+                    // Immediately process this move event as a committed horizontal drag
+                    // Only use X movement, ignore Y (locked)
+                    rowScrollX[horizontalRowIndex] = clampRowScroll(horizontalRowIndex, horizontalStartScrollX + dxActual);
+                    updateRowPositions();
+                    return; // Done processing this event
+                } else {
+                    // Vertical movement is greater (dy > dx) - commit to vertical drag immediately
+                    // We already know totalDistance >= 6 and dy > dx, so we can commit right away
+                    hasDragged = true;
+                    
+                    const dyActual = e.clientY - tentativeHorizontalStartY; // Use original start position
+                    updateDragIndicator(dyActual > 0 ? 'drag down' : 'drag up');
+                    
+                    // Release pointer capture from gridContainer
+                    const pointerIdToRelease = tentativeHorizontalPointerId;
+                    tentativeHorizontalPointerId = null;
+                    tentativeHorizontalRowIndex = -1;
+                    try { gridContainer.releasePointerCapture(pointerIdToRelease); } catch {}
+                    
+                    // Commit to vertical drag
+                    isDragging = true;
+                    activePointerId = pointerIdToRelease;
+                    startY = tentativeHorizontalStartY; // Use original start position
+                    startX = tentativeHorizontalStartX; // Lock X at original position
+                    startScrollOffset = scrollOffset;
+                    
+                    const baseCenterRowIndex = Math.floor(rows / 2);
+                    const scrollInRows = startScrollOffset / baseHeight;
+                    dragStartCenterRowIndex = Math.floor(baseCenterRowIndex - scrollInRows);
+                    dragStartCenterRowIndex = Math.max(0, Math.min(rows - 1, dragStartCenterRowIndex));
+                    startRowTops = rowWrappers.map(wrapper => parseFloat(wrapper.style.top) || 0);
+                    startContainerTop = parseFloat(gridContainer.style.top) || 0;
+                    frame.style.cursor = 'grabbing';
+                    
+                    // Clear any tentative vertical state
+                    tentativeVerticalPointerId = null;
+                    
+                    // Capture pointer to frame for subsequent events
+                    try { frame.setPointerCapture(pointerIdToRelease); } catch {}
+                    
+                    // Process this move event immediately
+                    updateDrag(e.clientY);
+                    e.preventDefault();
+                    e.stopPropagation();
+                    return;
+                }
+            }
+            
+            // Handle committed horizontal drag (for subsequent move events after commitment)
             if (horizontalPointerId === null || e.pointerId !== horizontalPointerId) return;
             if (horizontalRowIndex < 0) return;
-            const dx = e.clientX - horizontalStartX;
-            rowScrollX[horizontalRowIndex] = clampRowScroll(horizontalRowIndex, horizontalStartScrollX + dx);
+            
+            // Mark that a drag occurred
+            hasDragged = true;
+            
+            // Only use X movement (Y is locked at horizontalStartY)
+            const dxActual = e.clientX - horizontalStartX;
+            updateDragIndicator(dxActual > 0 ? 'drag right' : 'drag left');
+            rowScrollX[horizontalRowIndex] = clampRowScroll(horizontalRowIndex, horizontalStartScrollX + dxActual);
             updateRowPositions();
             e.preventDefault();
             e.stopPropagation();
-        });
+        }, true); // Use capture phase to handle before frame handler
 
         const endHorizontal = (e) => {
-            if (horizontalPointerId === null) return;
+            // Clear tentative horizontal drag
+            if (tentativeHorizontalPointerId !== null && (!e || e.pointerId === tentativeHorizontalPointerId)) {
+                tentativeHorizontalPointerId = null;
+                tentativeHorizontalRowIndex = -1;
+                // If we never committed to a drag, reset hasDragged
+                if (!horizontalDragCommitted && horizontalPointerId === null) {
+                    hasDragged = false;
+                    updateDragIndicator('no drag');
+                }
+            }
+            
+            // Clear committed horizontal drag
+            if (horizontalPointerId === null) {
+                // If we were frozen, unfreeze now
+                if (frozenScrollOffset !== null) {
+                    frozenScrollOffset = null;
+                    updateRowPositions();
+                }
+                return;
+            }
             if (e && e.pointerId !== horizontalPointerId) return;
             try { gridContainer.releasePointerCapture(horizontalPointerId); } catch {}
+            
+            const pointerIdToClear = horizontalPointerId;
+            
+            // Unfreeze scroll offset and animate rows back into place
+            if (frozenScrollOffset !== null) {
+                const targetScrollOffset = frozenScrollOffset;
+                frozenScrollOffset = null;
+                
+                // Animate scrollOffset back to the frozen position (in case it changed)
+                const startScroll = scrollOffset;
+                const scrollDistance = targetScrollOffset - startScroll;
+                
+                if (Math.abs(scrollDistance) > 0.01) {
+                    isSnapping = true;
+                    snapAnimationStartTime = performance.now();
+                    const animationDuration = 300;
+                    const animationStartTime = performance.now();
+                    
+                    function animate(currentTime) {
+                        const elapsed = currentTime - animationStartTime;
+                        const progress = Math.min(elapsed / animationDuration, 1);
+                        const easeOut = 1 - Math.pow(1 - progress, 3);
+                        
+                        scrollOffset = startScroll + scrollDistance * easeOut;
+                        updateRowPositions();
+                        
+                        if (progress < 1) {
+                            requestAnimationFrame(animate);
+                        } else {
+                            scrollOffset = targetScrollOffset;
+                            isSnapping = false;
+                            snapAnimationStartTime = null;
+                            // Ensure frozenScrollOffset is cleared
+                            if (frozenScrollOffset !== null) {
+                                frozenScrollOffset = null;
+                            }
+                            updateRowPositions();
+                        }
+                    }
+                    
+                    requestAnimationFrame(animate);
+                } else {
+                    scrollOffset = targetScrollOffset;
+                    // Ensure frozenScrollOffset is cleared
+                    if (frozenScrollOffset !== null) {
+                        frozenScrollOffset = null;
+                    }
+                    updateRowPositions();
+                }
+            }
+            
+            // Clear all horizontal drag state
             horizontalPointerId = null;
             horizontalRowIndex = -1;
+            horizontalDragCommitted = false;
+            
+            // Ensure frozenScrollOffset is cleared
+            if (frozenScrollOffset !== null) {
+                frozenScrollOffset = null;
+            }
+            
+            // Also clear tentative vertical drag if it matches this pointer
+            if (tentativeVerticalPointerId === pointerIdToClear) {
+                tentativeVerticalPointerId = null;
+            }
+            
+            // ALWAYS ensure vertical drag state is cleared when horizontal drag ends
+            // This prevents getting stuck in vertical-only mode
+            // Force clear all vertical drag state
+            isDragging = false;
+            if (activePointerId !== null) {
+                try { frame.releasePointerCapture(activePointerId); } catch {}
+                activePointerId = null;
+            }
+            frame.style.cursor = 'default';
+            dragStartCenterRowIndex = null;
+            tentativeVerticalPointerId = null;
+            
+            // Update drag indicator
+            updateDragIndicator('no drag');
+            
+            // If we're not animating, ensure isSnapping is false
+            // (if we are animating, it will be cleared when animation completes)
+            // Actually, let's be more aggressive - if horizontal drag ended and nothing else is active, clear isSnapping
+            if (frozenScrollOffset === null && horizontalPointerId === null && !isDragging) {
+                isSnapping = false;
+                snapAnimationStartTime = null;
+            }
         };
         gridContainer.addEventListener('pointerup', endHorizontal);
-        gridContainer.addEventListener('pointercancel', endHorizontal);
+        gridContainer.addEventListener('pointercancel', (e) => {
+            // On cancel, clear all horizontal state immediately
+            if (tentativeHorizontalPointerId === e.pointerId) {
+                tentativeHorizontalPointerId = null;
+                tentativeHorizontalRowIndex = -1;
+            }
+            if (horizontalPointerId === e.pointerId) {
+                endHorizontal(e);
+            }
+        });
 
         // Default-select the current month (leftmost calendar tile)
         selectCalendarTile(gridContainer.querySelector('.square.calendar'));
@@ -1593,6 +2331,9 @@
         function updateRowPositions(forceCenterRowIndex = null) {
             const frameCenter = 2532 / 2; // 1266px - center of frame (always fixed)
             
+            // When horizontal drag is active, use frozen scroll offset to keep rows in place
+            const effectiveScrollOffset = (frozenScrollOffset !== null) ? frozenScrollOffset : scrollOffset;
+            
             // Calculate which row should be at the center of the screen
             // When dragging down (positive deltaY): scrollOffset increases
             // When dragging down, content moves down, so lower row indices move to center
@@ -1601,7 +2342,7 @@
             // When dragging up, content moves up, so higher row indices move to center
             // So centerRowLogicalIndex should increase when scrollOffset decreases
             const baseCenterRowIndex = Math.floor(rows / 2); // center row index
-            const scrollInRows = scrollOffset / baseHeight; // Convert pixels to row units
+            const scrollInRows = effectiveScrollOffset / baseHeight; // Convert pixels to row units
             const centerRowLogicalIndex = baseCenterRowIndex - scrollInRows;
             
             // During drag, allow fractional row positions for smooth movement
@@ -1639,8 +2380,9 @@
             }
             
             // During drag (and snap-after-release), smoothly zoom rows proportionally.
+            // Also handle horizontal drag case (when frozenScrollOffset is set)
             // Otherwise, use the calculated center row for discrete scaling.
-            if ((isDragging || isSnapping) && dragStartCenterRowIndex !== null) {
+            if ((isDragging || isSnapping || frozenScrollOffset !== null) && dragStartCenterRowIndex !== null) {
                 const containerTop = parseFloat(gridContainer.style.top) || 0;
                 const frameCenterLocal = frameCenter - containerTop; // convert frame-space center to container-space
 
@@ -1667,6 +2409,7 @@
                     const content = rowContents[i];
                     if (content) {
                         content.style.gridTemplateColumns = `repeat(${cols}, ${centerTileWidth}px)`;
+                        content.style.gridTemplateRows = `${centerTileWidth}px`; // Make tiles square
                         content.style.width = `${cols * centerTileWidth}px`;
                         content.style.transform = `translateX(${(rowScrollX[i] || 0) / s}px)`;
                     }
@@ -1797,8 +2540,8 @@
             // If we're forcing a specific row to center (during snap), use that row
             if (forceCenterRowIndex !== null) {
                 rowAtCenterline = forceCenterRowIndex;
-            } else if (!isDragging && !isSnapping) {
-                // Only check actual positions when NOT dragging and NOT snapping (for initial snap calculation)
+            } else if (!isDragging && !isSnapping && frozenScrollOffset === null) {
+                // Only check actual positions when NOT dragging and NOT snapping and NOT frozen (for initial snap calculation)
                 // Find which row's bounding box actually contains the red line
                 const frameRect = frame.getBoundingClientRect();
                 const frameCenterAbsolute = frameRect.top + frameCenter;
@@ -1831,6 +2574,7 @@
                 const content = rowContents[index];
                 if (content) {
                     content.style.gridTemplateColumns = `repeat(${cols}, ${centerTileWidth}px)`;
+                    content.style.gridTemplateRows = `${centerTileWidth}px`; // Make tiles square
                     content.style.width = `${cols * centerTileWidth}px`;
                     const parentTransform = wrapper.style.transform || 'scale(1)';
                     const scaleMatch = parentTransform.match(/scale\(([^)]+)\)/) || parentTransform.match(/scaleY\(([^)]+)\)/);
@@ -1867,16 +2611,7 @@
                 });
             });
             
-            // Update centerline title display - show title of first tile in the center row
-            if (centerlineTitle && rowAtCenterline >= 0 && rowAtCenterline < rows) {
-                const centerRowEventIndex = rowAtCenterline * cols; // First tile in the center row
-                if (centerRowEventIndex >= 0 && centerRowEventIndex < allEvents.length) {
-                    const centerEvent = allEvents[centerRowEventIndex];
-                    centerlineTitle.textContent = centerEvent.title;
-                } else {
-                    centerlineTitle.textContent = '';
-                }
-            }
+            // Title display removed - using drag indicator instead
             
             // Position container to contain all rows (only when not dragging/keyboard scrolling to avoid jumps)
             if (!isDragging && !isKeyboardScrolling && !isSnapping) {
@@ -2395,11 +3130,19 @@
         let pointerDownTime = 0;
         let pointerDownCalendarEl = null;
 
+        // Track tentative vertical drag state
+        let tentativeVerticalPointerId = null;
+        let tentativeVerticalStartX = 0;
+        let tentativeVerticalStartY = 0;
+        let tentativeVerticalStartScrollOffset = 0;
+
         function beginDrag(clientY, clientX = 0) {
-            isDragging = true;
-            startY = clientY;
-            startX = clientX;
-            startScrollOffset = scrollOffset;
+            // Store tentative vertical drag info (don't commit yet)
+            tentativeVerticalPointerId = activePointerId;
+            tentativeVerticalStartX = clientX;
+            tentativeVerticalStartY = clientY;
+            tentativeVerticalStartScrollOffset = scrollOffset;
+            // Don't set isDragging yet - wait for 6px decision boundary
             // Capture which row is currently at center when drag starts
             const baseCenterRowIndex = Math.floor(rows / 2);
             const scrollInRows = scrollOffset / baseHeight;
@@ -2430,14 +3173,29 @@
             updateRowPositions();
             const targetRowIndex = findRowAtCenterline();
             if (targetRowIndex === -1) {
+                // Clear all drag state
                 isDragging = false;
                 frame.style.cursor = 'default';
                 dragStartCenterRowIndex = null;
+                // Ensure frozenScrollOffset is cleared
+                if (frozenScrollOffset !== null) {
+                    frozenScrollOffset = null;
+                }
+                // Ensure isSnapping is cleared
+                isSnapping = false;
+                snapAnimationStartTime = null;
                 return;
             }
 
+            // ALWAYS clear isDragging when ending drag
             isDragging = false;
             frame.style.cursor = 'default';
+            // Ensure frozenScrollOffset is cleared
+            if (frozenScrollOffset !== null) {
+                frozenScrollOffset = null;
+            }
+            // Clear drag start state
+            dragStartCenterRowIndex = null;
 
             const baseCenterRowIndex = Math.floor(rows / 2);
             const targetScrollOffset = (baseCenterRowIndex - targetRowIndex) * baseHeight;
@@ -2448,11 +3206,18 @@
             if (Math.abs(scrollDistance) < 0.01) {
                 scrollOffset = targetScrollOffset;
                 dragStartCenterRowIndex = null;
+                // Ensure frozenScrollOffset is cleared
+                if (frozenScrollOffset !== null) {
+                    frozenScrollOffset = null;
+                }
+                // Ensure isSnapping is cleared
+                isSnapping = false;
                 updateRowPositions();
                 return;
             }
 
             isSnapping = true;
+            snapAnimationStartTime = performance.now();
             const animationDuration = 250;
             const animationStartTime = performance.now();
 
@@ -2469,7 +3234,12 @@
                 } else {
                     scrollOffset = targetScrollOffset;
                     isSnapping = false;
+                    snapAnimationStartTime = null;
                     dragStartCenterRowIndex = null;
+                    // Ensure frozenScrollOffset is cleared
+                    if (frozenScrollOffset !== null) {
+                        frozenScrollOffset = null;
+                    }
                     updateRowPositions();
                 }
             }
@@ -2478,12 +3248,45 @@
         }
 
         // Pointer events (touch + pen + mouse) for Surface / touchscreens
+        // Use capture phase to check for tentative horizontal drag BEFORE gridContainer processes it
+        // But actually, we want to run AFTER gridContainer's capture phase handler, so use bubble phase
         frame.addEventListener('pointerdown', (e) => {
+            // CRITICAL: Check if gridContainer has set up a tentative horizontal drag for this pointer
+            // gridContainer's pointerdown runs in capture phase (before this bubble phase handler)
+            // so tentativeHorizontalPointerId should already be set if it's a tile click
+            if (tentativeHorizontalPointerId !== null && tentativeHorizontalPointerId === e.pointerId) {
+                // Don't capture pointer or start vertical drag - let gridContainer handle horizontal drag
+                updateDragIndicatorDebug('frame skip', `tentative horizontal pid:${e.pointerId}`);
+                return; // Exit early - don't capture pointer or process vertical drag
+            }
+            
+            // Reset drag tracking for new interaction (only if not on a tile, since tile handler will reset it)
+            const tile = e.target?.closest ? e.target.closest('.square') : null;
+            if (!tile) {
+                hasDragged = false;
+                updateDragIndicator('no drag');
+            }
+            
+            // Clear any stale vertical drag state for this pointer
+            if (activePointerId === e.pointerId) {
+                try { frame.releasePointerCapture(activePointerId); } catch {}
+                activePointerId = null;
+                isDragging = false;
+                frame.style.cursor = 'default';
+                dragStartCenterRowIndex = null;
+            }
+            if (tentativeVerticalPointerId === e.pointerId) {
+                tentativeVerticalPointerId = null;
+            }
+            
             // Only start a new drag if we don't already have an active pointer
             if (activePointerId !== null || isKeyboardScrolling || isSnapping) return;
+            // Don't start vertical drag if horizontal drag is already committed
+            if (horizontalPointerId !== null) return;
             // For mouse pointers, require left button; for touch/pen, allow
             if (e.pointerType === 'mouse' && e.button !== 0) return;
             
+            // Set up tentative vertical drag (will commit after 6px decision boundary)
             activePointerId = e.pointerId;
             try { frame.setPointerCapture(activePointerId); } catch {}
             pointerDownTime = performance.now();
@@ -2494,39 +3297,208 @@
         });
 
         frame.addEventListener('pointermove', (e) => {
-            if (!isDragging || activePointerId === null || e.pointerId !== activePointerId) return;
-            updateDrag(e.clientY);
-            e.preventDefault();
-            e.stopPropagation();
+            // CRITICAL: If there's a tentative horizontal drag, let gridContainer handle it completely
+            // Don't process any vertical drag logic if gridContainer is handling horizontal
+            if (tentativeHorizontalPointerId !== null && e.pointerId === tentativeHorizontalPointerId) {
+                // Let gridContainer handle the tentative horizontal drag
+                return;
+            }
+            
+            // Don't interfere with committed horizontal scrolling
+            if (horizontalPointerId !== null && e.pointerId === horizontalPointerId) {
+                return; // Let gridContainer handle horizontal scrolling
+            }
+            
+            // Don't allow vertical scrolling when horizontal drag is active (frozen)
+            if (frozenScrollOffset !== null) {
+                return; // Rows are frozen during horizontal drag
+            }
+            
+            // Check if this is a tentative vertical drag (before 6px decision)
+            if (activePointerId !== null && e.pointerId === activePointerId && !isDragging) {
+                // If pointer was cancelled or released, clear tentative state
+                if (e.type === 'pointercancel' || e.type === 'pointerup') {
+                    tentativeVerticalPointerId = null;
+                    activePointerId = null;
+                    try { frame.releasePointerCapture(e.pointerId); } catch {}
+                    return;
+                }
+                const dx = Math.abs(e.clientX - tentativeVerticalStartX);
+                const dy = Math.abs(e.clientY - tentativeVerticalStartY);
+                const totalDistance = Math.sqrt(dx * dx + dy * dy);
+                
+                // Wait until we have at least 6px of movement before deciding
+                if (totalDistance < 6) {
+                    return; // Not enough movement yet
+                }
+                
+                // Now compare directions: lock the axis with less movement, continue on the axis with more movement
+                if (dy > dx) {
+                    // Mark that a drag occurred
+                    hasDragged = true;
+                    
+                    // Determine direction
+                    const dyActual = e.clientY - tentativeVerticalStartY;
+                    updateDragIndicator(dyActual > 0 ? 'drag down' : 'drag up');
+                    
+                    // Vertical movement is greater - commit to vertical scrolling
+                    // Clear any tentative horizontal drag
+                    if (tentativeHorizontalPointerId !== null && tentativeHorizontalPointerId === e.pointerId) {
+                        tentativeHorizontalPointerId = null;
+                        tentativeHorizontalRowIndex = -1;
+                    }
+                    
+                    // Commit to vertical drag - lock X at start position, continue Y movement
+                    isDragging = true;
+                    startY = tentativeVerticalStartY;
+                    startX = tentativeVerticalStartX; // Lock X
+                    startScrollOffset = tentativeVerticalStartScrollOffset;
+                    
+                    // Capture which row is currently at center when drag starts
+                    const baseCenterRowIndex = Math.floor(rows / 2);
+                    const scrollInRows = startScrollOffset / baseHeight;
+                    dragStartCenterRowIndex = Math.floor(baseCenterRowIndex - scrollInRows);
+                    dragStartCenterRowIndex = Math.max(0, Math.min(rows - 1, dragStartCenterRowIndex));
+                    // Store initial top positions of all rows
+                    startRowTops = rowWrappers.map(wrapper => parseFloat(wrapper.style.top) || 0);
+                    // Store initial container top position
+                    startContainerTop = parseFloat(gridContainer.style.top) || 0;
+                    frame.style.cursor = 'grabbing';
+                    
+                    // Clear tentative
+                    tentativeVerticalPointerId = null;
+                    
+                    // Process this move event as a committed vertical drag
+                    updateDrag(e.clientY);
+                    e.preventDefault();
+                    e.stopPropagation();
+                    return;
+                } else {
+                    // Horizontal movement is greater - let gridContainer handle it
+                    // Don't commit to vertical, let horizontal win
+                    return;
+                }
+            }
+            
+            // If vertical drag is active (committed), process it
+            if (isDragging && activePointerId !== null && e.pointerId === activePointerId) {
+                // Mark that a drag occurred
+                hasDragged = true;
+                
+                // Determine direction
+                const dyActual = e.clientY - startY;
+                updateDragIndicator(dyActual > 0 ? 'drag down' : 'drag up');
+                
+                // Only use Y movement (X is locked at startX)
+                updateDrag(e.clientY);
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+            }
+            
+            // If there's a tentative horizontal drag, let gridContainer handle it
+            if (tentativeHorizontalPointerId !== null && e.pointerId === tentativeHorizontalPointerId) {
+                return; // Let gridContainer handle the tentative horizontal drag
+            }
         });
 
         const endPointerDrag = (e) => {
-            if (!isDragging || activePointerId === null) return;
-            if (e && e.pointerId !== activePointerId) return;
-            try { frame.releasePointerCapture(activePointerId); } catch {}
-            activePointerId = null;
-
-            // Treat a short, tiny-movement interaction on a calendar tile as a "tap" selection.
-            if (pointerDownCalendarEl && e) {
-                const dt = performance.now() - pointerDownTime;
-                const dx = Math.abs(e.clientX - startX);
-                const dy = Math.abs(e.clientY - startY);
-                if (dt < 400 && dx < 8 && dy < 8) {
-                    selectCalendarTile(pointerDownCalendarEl);
+            const pointerIdToClear = activePointerId;
+            
+            // Clear tentative vertical drag if it exists
+            if (tentativeVerticalPointerId !== null && (!e || e.pointerId === tentativeVerticalPointerId || tentativeVerticalPointerId === pointerIdToClear)) {
+                tentativeVerticalPointerId = null;
+                // If we never committed to a drag, reset hasDragged
+                if (!isDragging) {
+                    hasDragged = false;
                 }
             }
-            pointerDownCalendarEl = null;
+            
+            // Always clear activePointerId if it matches, even if not dragging
+            if (pointerIdToClear !== null && (!e || e.pointerId === pointerIdToClear || pointerIdToClear === 'mouse')) {
+                try { frame.releasePointerCapture(pointerIdToClear); } catch {}
+                activePointerId = null;
+            }
+            
+            // If we were dragging, end the drag
+            if (isDragging) {
+                if (e && e.pointerId !== pointerIdToClear && pointerIdToClear !== 'mouse') return;
+                
+                // Treat a short, tiny-movement interaction on a calendar tile as a "tap" selection.
+                if (pointerDownCalendarEl && e) {
+                    const dt = performance.now() - pointerDownTime;
+                    const dx = Math.abs(e.clientX - (startX || tentativeVerticalStartX));
+                    const dy = Math.abs(e.clientY - (startY || tentativeVerticalStartY));
+                    if (dt < 400 && dx < 8 && dy < 8) {
+                        selectCalendarTile(pointerDownCalendarEl);
+                    }
+                }
+                pointerDownCalendarEl = null;
 
-            endDragAndSnap();
+                endDragAndSnap();
+            }
+            
+            // Also clear tentative horizontal drag if it matches this pointer
+            if (tentativeHorizontalPointerId === pointerIdToClear) {
+                tentativeHorizontalPointerId = null;
+                tentativeHorizontalRowIndex = -1;
+            }
+            
+            // ALWAYS ensure all drag states are cleared when pointer ends
+            // This prevents getting stuck in drag mode
+            isDragging = false;
+            if (frozenScrollOffset !== null) {
+                frozenScrollOffset = null;
+            }
+            // Clear any remaining state
+            dragStartCenterRowIndex = null;
+            frame.style.cursor = 'default';
+            
+            // Aggressively clear all drag states when vertical drag ends
+            // This prevents getting stuck in any drag mode
+            if (horizontalPointerId === null && activePointerId === null) {
+                // No active drags, so clear snapping if it's been too long
+                if (isSnapping && snapAnimationStartTime !== null) {
+                    const elapsed = performance.now() - snapAnimationStartTime;
+                    if (elapsed > 1000) {
+                        // Animation should have finished by now
+                        isSnapping = false;
+                        snapAnimationStartTime = null;
+                    }
+                } else if (isSnapping && snapAnimationStartTime === null) {
+                    // Snapping but no start time - clear it
+                    isSnapping = false;
+                }
+            }
         };
 
         frame.addEventListener('pointerup', endPointerDrag);
-        frame.addEventListener('pointercancel', endPointerDrag);
+        frame.addEventListener('pointercancel', (e) => {
+            // On cancel, clear all vertical state immediately
+            if (tentativeVerticalPointerId === e.pointerId || activePointerId === e.pointerId) {
+                tentativeVerticalPointerId = null;
+                if (activePointerId === e.pointerId) {
+                    try { frame.releasePointerCapture(activePointerId); } catch {}
+                    activePointerId = null;
+                }
+                if (isDragging) {
+                    isDragging = false;
+                    frame.style.cursor = 'default';
+                    dragStartCenterRowIndex = null;
+                }
+            }
+            endPointerDrag(e);
+        });
 
         // Mouse fallback (kept for older browsers); ignore if a pointer drag is active
         frame.addEventListener('mousedown', (e) => {
             if (activePointerId !== null || isKeyboardScrolling || isSnapping) return;
+            // Don't start vertical drag if horizontal drag is active
+            if (horizontalPointerId !== null) return;
             if (e.button === 0) { // Left mouse button
+                activePointerId = 'mouse'; // Use a special ID for mouse
+                pointerDownTime = performance.now();
+                pointerDownCalendarEl = e.target?.closest ? e.target.closest('.square.calendar') : null;
                 beginDrag(e.clientY, e.clientX);
                 e.preventDefault();
                 e.stopPropagation();
@@ -2548,10 +3520,58 @@
         });
 
         frame.addEventListener('mousemove', (e) => {
-            if (activePointerId !== null) return;
+            if (activePointerId === null) return;
+            if (activePointerId !== 'mouse') return; // Only handle mouse fallback
+            
+            // Check if this is a tentative vertical drag (before 6px decision)
+            if (!isDragging) {
+                const dx = Math.abs(e.clientX - tentativeVerticalStartX);
+                const dy = Math.abs(e.clientY - tentativeVerticalStartY);
+                const totalDistance = Math.sqrt(dx * dx + dy * dy);
+                
+                // Wait until we have at least 6px of movement before deciding
+                if (totalDistance < 6) {
+                    return; // Not enough movement yet
+                }
+                
+                // Now compare directions: lock the axis with less movement, continue on the axis with more movement
+                if (dy > dx) {
+                    // Vertical movement is greater - commit to vertical scrolling
+                    // Clear any tentative horizontal drag
+                    if (tentativeHorizontalPointerId !== null) {
+                        tentativeHorizontalPointerId = null;
+                        tentativeHorizontalRowIndex = -1;
+                    }
+                    
+                    // Commit to vertical drag - lock X at start position, continue Y movement
+                    isDragging = true;
+                    startY = tentativeVerticalStartY;
+                    startX = tentativeVerticalStartX; // Lock X
+                    startScrollOffset = tentativeVerticalStartScrollOffset;
+                    
+                    // Capture which row is currently at center when drag starts
+                    const baseCenterRowIndex = Math.floor(rows / 2);
+                    const scrollInRows = startScrollOffset / baseHeight;
+                    dragStartCenterRowIndex = Math.floor(baseCenterRowIndex - scrollInRows);
+                    dragStartCenterRowIndex = Math.max(0, Math.min(rows - 1, dragStartCenterRowIndex));
+                    // Store initial top positions of all rows
+                    startRowTops = rowWrappers.map(wrapper => parseFloat(wrapper.style.top) || 0);
+                    // Store initial container top position
+                    startContainerTop = parseFloat(gridContainer.style.top) || 0;
+                    frame.style.cursor = 'grabbing';
+                    
+                    // Clear tentative
+                    tentativeVerticalPointerId = null;
+                } else {
+                    // Horizontal movement is greater - let gridContainer handle it
+                    return;
+                }
+            }
+            
             if (isDragging) {
                 e.preventDefault();
                 e.stopPropagation();
+                // Only use Y movement (X is locked at startX)
                 updateDrag(e.clientY);
                 return false;
             }
@@ -2684,14 +3704,7 @@
                     }
                 }
                 
-                // Update centerline title midway through the transition
-                if (centerlineTitle) {
-                    const activeRowIndex = progress < 0.5 ? currentCenterRowIndex : targetRowIndex;
-                    const centerRowEventIndex = activeRowIndex * cols;
-                    if (centerRowEventIndex >= 0 && centerRowEventIndex < allEvents.length) {
-                        centerlineTitle.textContent = allEvents[centerRowEventIndex].title;
-                    }
-                }
+                // Title display removed - using drag indicator instead
                 
                 if (progress < 1) {
                     requestAnimationFrame(animate);
@@ -2806,6 +3819,7 @@
         // Function to animate to snap position
         function snapToPosition() {
             isSnapping = true;
+            snapAnimationStartTime = performance.now();
             
             // CRITICAL: Find which row visually intersects the centerline at THIS MOMENT
             // This must be done AFTER the final drag update has been applied
@@ -2814,6 +3828,7 @@
             if (targetRowIndex === -1) {
                 console.error('Could not find row at centerline');
                 isSnapping = false;
+                snapAnimationStartTime = null;
                 dragStartCenterRowIndex = null; // Reset
                 return;
             }
@@ -2826,6 +3841,7 @@
                 scrollOffset = targetScrollOffset;
                 updateRowPositions(targetRowIndex);
                 isSnapping = false;
+                snapAnimationStartTime = null;
                 dragStartCenterRowIndex = null; // Reset
                 return;
             }
@@ -2899,9 +3915,15 @@
                 
                 oldCenterRowWrapper.style.height = `${oldHeight}px`;
                 oldCenterRowWrapper.style.transform = `scale(${oldScale})`;
-                oldCenterRowWrapper.style.gridTemplateColumns = `repeat(${cols}, ${oldTileWidth}px)`;
-                oldCenterRowWrapper.style.width = `${cols * oldTileWidth}px`;
                 oldCenterRowWrapper.style.transformOrigin = 'top left';
+                const oldContent = rowContents[dragStartCenterRowIndex];
+                if (oldContent) {
+                    oldContent.style.gridTemplateColumns = `repeat(${cols}, ${oldTileWidth}px)`;
+                    oldContent.style.gridTemplateRows = `${oldTileWidth}px`; // Make tiles square
+                    oldContent.style.width = `${cols * oldTileWidth}px`;
+                    const safeOldScale = oldScale !== 0 ? oldScale : 1;
+                    oldContent.style.transform = `translateX(${(rowScrollX[dragStartCenterRowIndex] || 0) / safeOldScale}px)`;
+                }
                 
                 // Animate new center row: small → large
                 const newHeight = smallHeight + (largeHeight - smallHeight) * easeOut;
@@ -2910,9 +3932,15 @@
                 
                 newCenterRowWrapper.style.height = `${newHeight}px`;
                 newCenterRowWrapper.style.transform = `scale(${newScale})`;
-                newCenterRowWrapper.style.gridTemplateColumns = `repeat(${cols}, ${newTileWidth}px)`;
-                newCenterRowWrapper.style.width = `${cols * newTileWidth}px`;
                 newCenterRowWrapper.style.transformOrigin = 'top left';
+                const newContent = rowContents[targetRowIndex];
+                if (newContent) {
+                    newContent.style.gridTemplateColumns = `repeat(${cols}, ${newTileWidth}px)`;
+                    newContent.style.gridTemplateRows = `${newTileWidth}px`; // Make tiles square
+                    newContent.style.width = `${cols * newTileWidth}px`;
+                    const safeNewScale = newScale !== 0 ? newScale : 1;
+                    newContent.style.transform = `translateX(${(rowScrollX[targetRowIndex] || 0) / safeNewScale}px)`;
+                }
                 
                 // Animate scrollOffset to gradually move the target row to center
                 scrollOffset = startScroll + scrollDistance * easeOut;
@@ -2938,13 +3966,19 @@
                     const height = getHeightForPosition(-distance);
                     currentY -= (height + rowSpacing);
                     const wrapper = rowWrappers[i];
-                    wrapper.style.transform = `translateX(${rowScrollX[i] || 0}px) scale(${scale})`;
+                    wrapper.style.transform = `scale(${scale})`;
                     wrapper.style.transformOrigin = 'top left';
                     wrapper.style.top = `${currentY}px`;
                     wrapper.style.left = `${horizontalOffset}px`;
                     wrapper.style.height = `${centerTileWidth}px`;
-                    wrapper.style.gridTemplateColumns = `repeat(${cols}, ${centerTileWidth}px)`;
-                    wrapper.style.width = `${cols * centerTileWidth}px`;
+                    const content = rowContents[i];
+                    if (content) {
+                        content.style.gridTemplateColumns = `repeat(${cols}, ${centerTileWidth}px)`;
+                        content.style.gridTemplateRows = `${centerTileWidth}px`; // Make tiles square
+                        content.style.width = `${cols * centerTileWidth}px`;
+                        const safeScale = scale !== 0 ? scale : 1;
+                        content.style.transform = `translateX(${(rowScrollX[i] || 0) / safeScale}px)`;
+                    }
                 }
                 
                 currentY = newCenterRowTop + newHeight;
@@ -2955,13 +3989,19 @@
                     const scale = getScaleForPosition(distance);
                     const height = getHeightForPosition(distance);
                     const wrapper = rowWrappers[i];
-                    wrapper.style.transform = `translateX(${rowScrollX[i] || 0}px) scale(${scale})`;
+                    wrapper.style.transform = `scale(${scale})`;
                     wrapper.style.transformOrigin = 'top left';
                     wrapper.style.top = `${currentY}px`;
                     wrapper.style.left = `${horizontalOffset}px`;
                     wrapper.style.height = `${centerTileWidth}px`;
-                    wrapper.style.gridTemplateColumns = `repeat(${cols}, ${centerTileWidth}px)`;
-                    wrapper.style.width = `${cols * centerTileWidth}px`;
+                    const content = rowContents[i];
+                    if (content) {
+                        content.style.gridTemplateColumns = `repeat(${cols}, ${centerTileWidth}px)`;
+                        content.style.gridTemplateRows = `${centerTileWidth}px`; // Make tiles square
+                        content.style.width = `${cols * centerTileWidth}px`;
+                        const safeScale = scale !== 0 ? scale : 1;
+                        content.style.transform = `translateX(${(rowScrollX[i] || 0) / safeScale}px)`;
+                    }
                     currentY += height;
                 }
                 
@@ -2996,14 +4036,7 @@
                     }
                 });
                 
-                // Update centerline title during animation
-                const centerlineTitle = document.getElementById('centerlineTitle');
-                if (centerlineTitle && newCenterRowWrapper) {
-                    const firstSquare = newCenterRowWrapper.querySelector('.square');
-                    if (firstSquare) {
-                        centerlineTitle.textContent = firstSquare.getAttribute('data-title') || '';
-                    }
-                }
+                // Title display removed - using drag indicator instead
                 
                 if (progress < 1) {
                     requestAnimationFrame(animate);
@@ -3014,17 +4047,29 @@
                     // Set final values
                     oldCenterRowWrapper.style.height = `${smallHeight}px`;
                     oldCenterRowWrapper.style.transform = `scale(${smallScale})`;
-                    oldCenterRowWrapper.style.gridTemplateColumns = `repeat(${cols}, ${smallTileWidth}px)`;
-                    oldCenterRowWrapper.style.width = `${cols * smallTileWidth}px`;
                     oldCenterRowWrapper.style.left = `${horizontalOffset}px`;
                     oldCenterRowWrapper.style.transformOrigin = 'top left';
+                    const oldContentFinal = rowContents[dragStartCenterRowIndex];
+                    if (oldContentFinal) {
+                        oldContentFinal.style.gridTemplateColumns = `repeat(${cols}, ${smallTileWidth}px)`;
+                        oldContentFinal.style.gridTemplateRows = `${smallTileWidth}px`; // Make tiles square
+                        oldContentFinal.style.width = `${cols * smallTileWidth}px`;
+                        const safeSmallScale = smallScale !== 0 ? smallScale : 1;
+                        oldContentFinal.style.transform = `translateX(${(rowScrollX[dragStartCenterRowIndex] || 0) / safeSmallScale}px)`;
+                    }
                     
                     newCenterRowWrapper.style.height = `${largeHeight}px`;
                     newCenterRowWrapper.style.transform = `scale(${largeScale})`;
-                    newCenterRowWrapper.style.gridTemplateColumns = `repeat(${cols}, ${largeTileWidth}px)`;
-                    newCenterRowWrapper.style.width = `${cols * largeTileWidth}px`;
                     newCenterRowWrapper.style.left = '0px';
                     newCenterRowWrapper.style.transformOrigin = 'top left';
+                    const newContentFinal = rowContents[targetRowIndex];
+                    if (newContentFinal) {
+                        newContentFinal.style.gridTemplateColumns = `repeat(${cols}, ${largeTileWidth}px)`;
+                        newContentFinal.style.gridTemplateRows = `${largeTileWidth}px`; // Make tiles square
+                        newContentFinal.style.width = `${cols * largeTileWidth}px`;
+                        const safeLargeScale = largeScale !== 0 ? largeScale : 1;
+                        newContentFinal.style.transform = `translateX(${(rowScrollX[targetRowIndex] || 0) / safeLargeScale}px)`;
+                    }
                     
                     // Force center row to be exactly at frameCenter
                     const frameCenter = 2532 / 2;
@@ -3049,12 +4094,13 @@
                         if (content) {
                             const safeScale = scale !== 0 ? scale : 1;
                             content.style.transform = `translateX(${(rowScrollX[i] || 0) / safeScale}px)`;
+                            content.style.gridTemplateColumns = `repeat(${cols}, ${centerTileWidthFinal}px)`;
+                            content.style.gridTemplateRows = `${centerTileWidthFinal}px`; // Make tiles square
+                            content.style.width = `${cols * centerTileWidthFinal}px`;
                         }
                         wrapper.style.top = `${currentY}px`;
                         wrapper.style.left = `${horizontalOffsetFinal}px`;
                         wrapper.style.height = `${centerTileWidthFinal}px`; // Use center tile width so scale(0.5) gives 112.5px visual
-                        wrapper.style.gridTemplateColumns = `repeat(${cols}, ${centerTileWidthFinal}px)`;
-                        wrapper.style.width = `${cols * centerTileWidthFinal}px`;
                     }
                     
                     currentY = centerRowTop + largeHeight;
@@ -3070,12 +4116,13 @@
                         if (content) {
                             const safeScale = scale !== 0 ? scale : 1;
                             content.style.transform = `translateX(${(rowScrollX[i] || 0) / safeScale}px)`;
+                            content.style.gridTemplateColumns = `repeat(${cols}, ${centerTileWidthFinal}px)`;
+                            content.style.gridTemplateRows = `${centerTileWidthFinal}px`; // Make tiles square
+                            content.style.width = `${cols * centerTileWidthFinal}px`;
                         }
                         wrapper.style.top = `${currentY}px`;
                         wrapper.style.left = `${horizontalOffsetFinal}px`;
                         wrapper.style.height = `${centerTileWidthFinal}px`; // Use center tile width so scale(0.5) gives 112.5px visual
-                        wrapper.style.gridTemplateColumns = `repeat(${cols}, ${centerTileWidthFinal}px)`;
-                        wrapper.style.width = `${cols * centerTileWidthFinal}px`;
                         currentY += height;
                     }
                     
@@ -3083,6 +4130,7 @@
                     updateRowPositions(targetRowIndex);
                     
                     isSnapping = false;
+                    snapAnimationStartTime = null;
                     dragStartCenterRowIndex = null; // Reset
                 }
             }
@@ -3092,10 +4140,15 @@
         }
 
         frame.addEventListener('mouseup', () => {
-            if (activePointerId !== null) return;
+            if (activePointerId !== 'mouse') return;
+            // Clear tentative vertical drag if it exists
+            if (tentativeVerticalPointerId !== null) {
+                tentativeVerticalPointerId = null;
+            }
             if (isDragging) {
                 endDragAndSnap();
             }
+            activePointerId = null;
         });
 
         frame.addEventListener('mouseleave', () => {
