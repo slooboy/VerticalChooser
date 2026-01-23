@@ -61,6 +61,7 @@
             background: blue;
             z-index: 1000;
             pointer-events: none;
+            display: none; /* Hidden - no longer needed */
         }
 
 
@@ -129,6 +130,38 @@
             padding: 15px;
             text-align: center;
             overflow: hidden;
+        }
+        
+        .square-favorite {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            width: 24px;
+            height: 24px;
+            background: rgba(233, 30, 99, 0.9);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            z-index: 5;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        }
+        
+        .detail-panel-favorite {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            width: 40px;
+            height: 40px;
+            background: rgba(233, 30, 99, 0.9);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            z-index: 10;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
         }
 
         /* Thematic title fonts (titles only) */
@@ -286,9 +319,30 @@
             border-radius: 5px;
             font-size: 16px;
             font-weight: 600;
+            display: none; /* Hidden - debug info no longer needed */
             z-index: 1000;
             max-width: 300px;
             text-align: right;
+        }
+        
+        .chooser-title {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 28px; /* 1/4 of small tile height (112.5px / 4 ≈ 28px) */
+            background: rgba(220, 255, 220, 0.95);
+            backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 500;
+            font-size: 14px;
+            font-weight: 600;
+            color: #2d5a2d;
+            text-transform: uppercase;
+            letter-spacing: 0.3em;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
         }
         
         .detail-panel {
@@ -485,6 +539,7 @@
         </div>
     </div>
 
+    <div class="chooser-title">What would you like to do?</div>
     <div class="centerline-title" id="centerlineTitle"></div>
     
     <div class="detail-panel" id="detailPanel">
@@ -1799,6 +1854,13 @@
                     <div class="square-type">${event.type.toUpperCase()}</div>
                 </div>
             `;
+            
+            // Add favorite heart icon container (initially hidden)
+            const favoriteIcon = document.createElement('div');
+            favoriteIcon.className = 'square-favorite';
+            favoriteIcon.innerHTML = '❤️';
+            favoriteIcon.style.display = 'none';
+            square.appendChild(favoriteIcon);
 
             // Calendar tiles are clickable month selectors
             if (event.type === 'calendar') {
@@ -1823,30 +1885,393 @@
 
             const monthIndex = parseInt(el.dataset.monthIndex || '0', 10);
             const year = parseInt(el.dataset.year || '0', 10);
-            // Title display removed - using drag indicator instead
+            
+            // Show detail panel for the selected month
+            showCalendarDetailPanel(el, monthIndex, year);
+        }
+        
+        // Function to show detail panel for a calendar month
+        function showCalendarDetailPanel(tile, monthIndex, year) {
+            const panel = document.getElementById('detailPanel');
+            const panelContent = panel.querySelector('.detail-panel-content');
+            const panelImage = document.getElementById('detailPanelImage');
+            const panelTitle = document.getElementById('detailPanelTitle');
+            const panelSubtitle = document.getElementById('detailPanelSubtitle');
+            const panelDateTime = document.getElementById('detailPanelDateTime');
+            const panelDescription = document.getElementById('detailPanelDescription');
+            
+            if (!panel || !tile) return;
+            
+            // Store source tile and its position for animation
+            detailPanelSourceTile = tile;
+            detailPanelSourceRect = tile.getBoundingClientRect();
+            
+            // Get month name
+            const monthName = monthFull[monthIndex] || 'Month';
+            const monthAbbrName = monthAbbr[monthIndex] || 'MON';
+            
+            // Calculate days in month
+            const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+            const firstDay = new Date(year, monthIndex, 1);
+            const firstDayOfWeek = firstDay.getDay(); // 0 = Sunday, 1 = Monday, etc.
+            
+            // Set panel content - extract image URL from tile's background image
+            let imageUrl = '';
+            if (tile.style.backgroundImage) {
+                const bgMatch = tile.style.backgroundImage.match(/url\(["']?([^"']+)["']?\)/);
+                if (bgMatch && bgMatch[1]) {
+                    imageUrl = bgMatch[1];
+                }
+            }
+            // If no background image, use the calendar tile's SVG data URL
+            if (!imageUrl) {
+                const eventIndex = parseInt(tile.dataset.index || '-1', 10);
+                if (eventIndex >= 0 && allEvents[eventIndex] && allEvents[eventIndex].imageUrl) {
+                    imageUrl = allEvents[eventIndex].imageUrl;
+                }
+            }
+            panelImage.src = imageUrl || '';
+            panelImage.alt = `${monthName} ${year}`;
+            panelTitle.textContent = monthName;
+            panelSubtitle.textContent = `${year}`;
+            panelDateTime.textContent = `${monthName} ${year}`;
+            
+            // Generate description for the month
+            const today = new Date();
+            const isCurrentMonth = (monthIndex === today.getMonth() && year === today.getFullYear());
+            const isPastMonth = (year < today.getFullYear() || (year === today.getFullYear() && monthIndex < today.getMonth()));
+            const isFutureMonth = (year > today.getFullYear() || (year === today.getFullYear() && monthIndex > today.getMonth()));
+            
+            let description = `${monthName} ${year} has ${daysInMonth} days. `;
+            if (isCurrentMonth) {
+                description += `This is the current month. Today is ${today.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}. `;
+            } else if (isPastMonth) {
+                description += `This month has already passed. `;
+            } else if (isFutureMonth) {
+                const monthsAway = (year - today.getFullYear()) * 12 + (monthIndex - today.getMonth());
+                description += `This month is ${monthsAway} month${monthsAway !== 1 ? 's' : ''} away. `;
+            }
+            description += `The month starts on a ${firstDay.toLocaleDateString(undefined, { weekday: 'long' })}.`;
+            
+            panelDescription.textContent = description;
+            
+            // Use a simple, clean font for calendar months
+            panelTitle.style.fontFamily = 'system-ui, -apple-system, sans-serif';
+            panelTitle.classList.remove('has-logo');
+            
+            // Hide favorite icon for calendar months
+            let favoriteIcon = panelContent.querySelector('.detail-panel-favorite');
+            if (favoriteIcon) {
+                favoriteIcon.style.display = 'none';
+            }
+            
+            // Clear event index since this is a calendar month, not an event
+            panelContent.dataset.currentEventIndex = '';
+            
+            // Show panel and make it visible to measure
+            panel.style.display = 'flex';
+            panel.style.opacity = '1';
+            panel.style.background = 'rgba(173, 216, 230, 0.95)';
+            panel.classList.add('active');
+            
+            // Make panel content visible but transparent to measure
+            panelContent.style.opacity = '0';
+            panelContent.style.transform = 'scale(1)';
+            
+            // Force layout calculation
+            panelContent.offsetHeight;
+            
+            // Get target position (center of screen) - panel content is centered
+            const viewportCenterX = window.innerWidth / 2;
+            const viewportCenterY = window.innerHeight / 2;
+            
+            // Get panel content dimensions (it's centered, so measure it)
+            const targetRect = panelContent.getBoundingClientRect();
+            
+            // Calculate source position (tile center)
+            const sourceCenterX = detailPanelSourceRect.left + detailPanelSourceRect.width / 2;
+            const sourceCenterY = detailPanelSourceRect.top + detailPanelSourceRect.height / 2;
+            
+            // Calculate transforms
+            // Scale from tile size to panel content size
+            const sourceScale = Math.min(
+                detailPanelSourceRect.width / targetRect.width,
+                detailPanelSourceRect.height / targetRect.height
+            );
+            // Translate from tile center to viewport center
+            const sourceX = sourceCenterX - viewportCenterX;
+            const sourceY = sourceCenterY - viewportCenterY;
+            
+            // Set initial transform (from tile) - no transition yet
+            panelContent.style.transition = 'none';
+            panelContent.style.transform = `translate(${sourceX}px, ${sourceY}px) scale(${sourceScale})`;
+            
+            // Force reflow to apply initial transform
+            panelContent.offsetHeight;
+            
+            // Animate to final position
+            requestAnimationFrame(() => {
+                panelContent.style.transition = 'transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.4s ease';
+                panelContent.style.transform = 'translate(0, 0) scale(1)';
+                panelContent.style.opacity = '1';
+            });
         }
 
         // Click support (mouse)
+        // Event descriptions pool - 20 descriptions per event type
+        // Event description generators - 20 per type, each is a function that takes (title, subtitle)
+        const eventDescriptionGenerators = {
+            restaurant: [
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers a delightful culinary experience that combines great food with a welcoming atmosphere. Perfect for a special occasion or a casual meal, this dining destination provides an opportunity to savor carefully prepared dishes in a comfortable setting.`,
+                (t, s) => `Experience the art of fine dining at ${t}${s ? ` (${s})` : ''}. Our chefs craft each dish with passion and precision, using the finest ingredients to create memorable flavors that will delight your palate.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} brings together exceptional cuisine and warm hospitality in an inviting space. Whether you're celebrating a milestone or simply enjoying a meal out, this restaurant creates the perfect backdrop for any occasion.`,
+                (t, s) => `Discover the flavors of ${t}${s ? ` (${s})` : ''}, where every dish tells a story. Our menu celebrates both classic techniques and innovative approaches, ensuring each visit offers something new to explore.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} is more than just a restaurant—it's a culinary journey. From the moment you arrive, you'll be treated to attentive service and dishes that showcase the best of contemporary dining.`,
+                (t, s) => `At ${t}${s ? ` (${s})` : ''}, we believe that great food brings people together. Our carefully curated menu features dishes that balance tradition with innovation, creating an experience that's both familiar and exciting.`,
+                (t, s) => `Step into ${t}${s ? ` - ${s}` : ''} and discover a world of culinary excellence. Our team is dedicated to providing not just a meal, but a complete dining experience that engages all your senses.`,
+                (t, s) => `${t}${s ? ` (${s})` : ''} offers a sophisticated dining experience where every detail matters. From the ambiance to the presentation, we've created an environment that enhances the enjoyment of exceptional cuisine.`,
+                (t, s) => `Join us at ${t}${s ? ` - ${s}` : ''} for an evening of culinary discovery. Our menu features seasonal ingredients and creative preparations that showcase the best of modern gastronomy.`,
+                (t, s) => `${t}${s ? ` (${s})` : ''} combines exceptional food with an atmosphere that's both elegant and relaxed. Whether you're here for a business lunch or a romantic dinner, you'll find the perfect setting for your occasion.`,
+                (t, s) => `Experience the warmth and hospitality of ${t}${s ? ` - ${s}` : ''}. Our kitchen team takes pride in creating dishes that are both comforting and sophisticated, using techniques passed down through generations.`,
+                (t, s) => `${t}${s ? ` (${s})` : ''} is where culinary artistry meets genuine hospitality. Each dish is thoughtfully prepared to highlight the natural flavors of premium ingredients, creating a dining experience you'll want to repeat.`,
+                (t, s) => `At ${t}${s ? ` - ${s}` : ''}, we're passionate about creating memorable dining experiences. Our menu reflects our commitment to quality, featuring dishes that celebrate both local traditions and global influences.`,
+                (t, s) => `Discover the charm of ${t}${s ? ` (${s})` : ''}, a restaurant that feels like home while offering cuisine that's anything but ordinary. Our approachable yet refined menu has something to delight every palate.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers a culinary adventure in an inviting atmosphere. Our chefs draw inspiration from around the world, creating dishes that are both familiar and surprising.`,
+                (t, s) => `Join us at ${t}${s ? ` (${s})` : ''} for a dining experience that goes beyond the ordinary. We focus on creating dishes that are not only delicious but also visually stunning, making every meal a celebration.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} is dedicated to providing exceptional food and service in a welcoming environment. Our menu features carefully selected ingredients prepared with skill and care.`,
+                (t, s) => `Experience the perfect blend of tradition and innovation at ${t}${s ? ` (${s})` : ''}. Our culinary team creates dishes that honor classic techniques while embracing contemporary flavors and presentations.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers an intimate dining experience where every detail is carefully considered. From the thoughtfully designed space to the meticulously prepared dishes, we create an atmosphere of refined comfort.`,
+                (t, s) => `At ${t}${s ? ` (${s})` : ''}, we believe that great food should be accessible and enjoyable. Our menu features dishes that are both sophisticated and approachable, ensuring every guest feels welcome and satisfied.`
+            ],
+            movie: [
+                (t, s) => `${t}${s ? ` (${s})` : ''} is a captivating cinematic experience that promises to engage audiences with its compelling narrative and visual storytelling. Whether you're a fan of ${s || 'this genre'} or looking for something new, this film offers an immersive escape into its carefully crafted world.`,
+                (t, s) => `Experience the magic of ${t}${s ? ` - ${s}` : ''}, a film that transports viewers to another world through stunning visuals and powerful storytelling. This cinematic journey will keep you on the edge of your seat from beginning to end.`,
+                (t, s) => `${t}${s ? ` (${s})` : ''} delivers an unforgettable viewing experience that combines exceptional performances with masterful direction. This is the kind of film that stays with you long after the credits roll.`,
+                (t, s) => `Discover the compelling story of ${t}${s ? ` - ${s}` : ''}, where every scene is crafted to draw you deeper into its narrative. The film's attention to detail and emotional depth make it a must-see for cinema lovers.`,
+                (t, s) => `${t}${s ? ` (${s})` : ''} showcases the power of filmmaking at its finest. With breathtaking cinematography and a story that resonates, this movie offers an experience that's both entertaining and thought-provoking.`,
+                (t, s) => `Immerse yourself in the world of ${t}${s ? ` - ${s}` : ''}, a film that masterfully blends visual artistry with compelling characters. This cinematic experience will take you on an emotional journey you won't soon forget.`,
+                (t, s) => `${t}${s ? ` (${s})` : ''} represents the best of contemporary cinema, featuring outstanding performances and a narrative that keeps audiences engaged from start to finish. This is storytelling at its most powerful.`,
+                (t, s) => `Experience the artistry of ${t}${s ? ` - ${s}` : ''}, where every frame is carefully composed and every moment serves the larger story. This film demonstrates why cinema remains one of the most powerful forms of storytelling.`,
+                (t, s) => `${t}${s ? ` (${s})` : ''} offers a cinematic experience that's both visually stunning and emotionally resonant. The film's ability to balance spectacle with intimate character moments makes it truly special.`,
+                (t, s) => `Join the journey of ${t}${s ? ` - ${s}` : ''}, a film that captures the imagination and doesn't let go. With its combination of compelling narrative and visual excellence, this movie delivers on every level.`,
+                (t, s) => `${t}${s ? ` (${s})` : ''} is a testament to the power of great filmmaking. The director's vision, combined with exceptional performances, creates an experience that's both entertaining and meaningful.`,
+                (t, s) => `Discover why ${t}${s ? ` - ${s}` : ''} has captured the attention of audiences and critics alike. This film demonstrates how cinema can transport us, challenge us, and ultimately move us.`,
+                (t, s) => `${t}${s ? ` (${s})` : ''} showcases the collaborative art of filmmaking at its finest. Every element—from the script to the score—works together to create a cohesive and compelling viewing experience.`,
+                (t, s) => `Experience the emotional depth of ${t}${s ? ` - ${s}` : ''}, a film that explores complex themes while maintaining its entertainment value. This is the kind of movie that sparks conversation long after viewing.`,
+                (t, s) => `${t}${s ? ` (${s})` : ''} demonstrates how great storytelling can transcend genre boundaries. Whether you're drawn to the ${s || 'story'}, the performances, or the visual style, there's something here for everyone.`,
+                (t, s) => `Immerse yourself in ${t}${s ? ` - ${s}` : ''}, where the line between reality and cinema blurs in the most captivating way. This film reminds us why we fell in love with movies in the first place.`,
+                (t, s) => `${t}${s ? ` (${s})` : ''} offers a perfect blend of entertainment and artistry. The film's ability to balance action, emotion, and character development makes it a standout in its genre.`,
+                (t, s) => `Experience the cinematic excellence of ${t}${s ? ` - ${s}` : ''}, a film that showcases what's possible when talented filmmakers are given the freedom to realize their vision.`,
+                (t, s) => `${t}${s ? ` (${s})` : ''} is a film that rewards multiple viewings, with layers of meaning and detail that reveal themselves over time. This is cinema that respects its audience's intelligence.`,
+                (t, s) => `Join audiences around the world in discovering ${t}${s ? ` - ${s}` : ''}, a film that has quickly become a cultural touchstone. This is the kind of movie that reminds us why we go to the cinema.`
+            ],
+            concert: [
+                (t, s) => `${t}${s ? ` - ${s}` : ''} brings an electrifying live music experience that you won't want to miss. The energy and atmosphere of a live performance create unforgettable memories, making this a perfect opportunity to enjoy great music in an exciting setting.`,
+                (t, s) => `Experience the raw power of live music at ${t}${s ? ` (${s})` : ''}. This performance promises to deliver an evening of exceptional sound and energy that will have you on your feet and singing along.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} is where music comes alive. The connection between artist and audience creates a unique energy that can only be found in a live setting, making every moment of this performance special.`,
+                (t, s) => `Join us for ${t}${s ? ` (${s})` : ''}, an unforgettable night of music that showcases the best of live performance. The combination of talent, passion, and audience energy creates an atmosphere you'll want to experience again and again.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} delivers a concert experience that goes beyond just music. This is an event where sound, light, and emotion combine to create something truly magical.`,
+                (t, s) => `Experience the thrill of live music at ${t}${s ? ` (${s})` : ''}. There's something special about hearing your favorite songs performed live, surrounded by others who share your passion for great music.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} promises an evening of musical excellence in an intimate setting. This performance offers the perfect opportunity to connect with the music and the artist in a way that recordings simply can't match.`,
+                (t, s) => `Don't miss ${t}${s ? ` (${s})` : ''}, a concert that showcases the best of contemporary music performance. The energy of the crowd and the skill of the performers create an experience that's both exhilarating and memorable.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} brings together exceptional musicianship and stage presence for a night you won't forget. This is the kind of performance that reminds us why live music remains so powerful.`,
+                (t, s) => `Experience the magic of ${t}${s ? ` (${s})` : ''}, where every song feels fresh and every moment is charged with the energy of live performance. This concert offers the perfect escape into the world of music.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} is more than just a concert—it's a celebration of music and community. The shared experience of enjoying great music together creates connections that last long after the final note.`,
+                (t, s) => `Join us for ${t}${s ? ` (${s})` : ''}, an evening that showcases why live music continues to captivate audiences. The combination of talent, passion, and pure energy makes this a must-see event.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} delivers a performance that's both polished and spontaneous, capturing the best of what live music has to offer. This is an event for anyone who loves the power of a great song performed live.`,
+                (t, s) => `Experience the intimacy and energy of ${t}${s ? ` (${s})` : ''}, where the barrier between performer and audience disappears. This concert creates a space where music becomes a shared experience.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers a night of music that spans genres and emotions, creating a journey that takes you from quiet moments to explosive crescendos. This is live performance at its finest.`,
+                (t, s) => `Don't miss the opportunity to see ${t}${s ? ` (${s})` : ''} live. The combination of exceptional musicianship and the unique energy of a live audience creates an experience that's truly one-of-a-kind.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} brings the studio to the stage, but with all the spontaneity and energy that only live performance can provide. This concert showcases music in its most dynamic form.`,
+                (t, s) => `Experience ${t}${s ? ` (${s})` : ''}, where every song is an opportunity to connect with the music in a new way. The live setting adds layers of meaning and emotion that enhance even the most familiar tracks.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} is a celebration of music's power to bring people together. This performance creates a space where differences fade away and everyone is united by the shared experience of great music.`,
+                (t, s) => `Join us for ${t}${s ? ` (${s})` : ''}, an evening that promises to be both entertaining and moving. The combination of exceptional talent and the magic of live performance makes this a concert you'll remember.`
+            ],
+            theatre: [
+                (t, s) => `${t}${s ? ` (${s})` : ''} presents a powerful theatrical production that showcases exceptional acting and stagecraft. This live performance offers a unique opportunity to experience storytelling in its most dynamic form, bringing the narrative to life right before your eyes.`,
+                (t, s) => `Experience the magic of live theatre with ${t}${s ? ` - ${s}` : ''}. This production demonstrates why theatre remains one of the most powerful forms of storytelling, with performances that are both intimate and grand.`,
+                (t, s) => `${t}${s ? ` (${s})` : ''} brings together exceptional talent and creative staging to create a theatrical experience that's both entertaining and thought-provoking. This is theatre that engages both the heart and the mind.`,
+                (t, s) => `Join us for ${t}${s ? ` - ${s}` : ''}, a production that showcases the best of contemporary theatre. The combination of strong writing, skilled direction, and powerful performances creates an evening you won't forget.`,
+                (t, s) => `${t}${s ? ` (${s})` : ''} offers a theatrical experience that's both classic and contemporary. This production honors the traditions of theatre while bringing fresh perspectives to timeless themes.`,
+                (t, s) => `Experience the immediacy of live performance with ${t}${s ? ` - ${s}` : ''}. There's something special about watching actors bring characters to life in real time, creating moments that can never be exactly replicated.`,
+                (t, s) => `${t}${s ? ` (${s})` : ''} demonstrates the power of theatre to transport audiences to different worlds and times. This production uses the full range of theatrical techniques to create an immersive experience.`,
+                (t, s) => `Don't miss ${t}${s ? ` - ${s}` : ''}, a theatrical production that showcases why live performance remains so compelling. The energy of the actors and the engagement of the audience create a unique chemistry.`,
+                (t, s) => `${t}${s ? ` (${s})` : ''} brings together exceptional writing and performance to create a theatrical experience that's both entertaining and meaningful. This is the kind of production that reminds us why we love theatre.`,
+                (t, s) => `Experience the artistry of ${t}${s ? ` - ${s}` : ''}, where every element of the production works together to tell a compelling story. From the set design to the performances, this is theatre at its finest.`,
+                (t, s) => `${t}${s ? ` (${s})` : ''} offers an evening of theatre that balances entertainment with depth. This production explores complex themes while maintaining its accessibility, making it perfect for both seasoned theatregoers and newcomers.`,
+                (t, s) => `Join us for ${t}${s ? ` - ${s}` : ''}, a production that showcases the collaborative nature of theatre. Every element, from lighting to sound to performance, works in harmony to create something greater than the sum of its parts.`,
+                (t, s) => `${t}${s ? ` (${s})` : ''} demonstrates how theatre can tackle important themes while remaining thoroughly entertaining. This production proves that great theatre can both challenge and delight its audience.`,
+                (t, s) => `Experience the emotional power of ${t}${s ? ` - ${s}` : ''}, where live performance creates a connection between stage and audience that's impossible to replicate in other media. This is theatre that moves you.`,
+                (t, s) => `${t}${s ? ` (${s})` : ''} brings classic storytelling to the stage with a fresh perspective. This production honors the source material while adding contemporary relevance that speaks to today's audiences.`,
+                (t, s) => `Don't miss the opportunity to see ${t}${s ? ` - ${s}` : ''} live. The immediacy of the performance and the shared experience of the audience create moments of connection that are unique to theatre.`,
+                (t, s) => `${t}${s ? ` (${s})` : ''} showcases the versatility of theatrical storytelling, using the stage to create worlds both realistic and fantastical. This production demonstrates the full range of what theatre can achieve.`,
+                (t, s) => `Experience ${t}${s ? ` - ${s}` : ''}, a production that balances spectacle with intimacy. This show proves that great theatre doesn't need elaborate sets—just great writing, direction, and performances.`,
+                (t, s) => `${t}${s ? ` (${s})` : ''} offers a theatrical experience that's both thought-provoking and entertaining. This production uses the unique strengths of live performance to create an evening that engages on multiple levels.`,
+                (t, s) => `Join us for ${t}${s ? ` - ${s}` : ''}, where the magic of live theatre is on full display. This production reminds us why theatre has remained a vital art form for centuries, offering experiences that are both timeless and timely.`
+            ],
+            museum: [
+                (t, s) => `${t}${s ? ` - ${s}` : ''} invites you to explore fascinating exhibits and collections that tell compelling stories. This cultural destination offers an enriching experience for visitors of all ages, providing insights into art, history, or science in an engaging and educational environment.`,
+                (t, s) => `Discover the treasures of ${t}${s ? ` (${s})` : ''}, where history and culture come alive through carefully curated exhibits. This museum offers a journey through time and knowledge that will inspire and educate visitors of all backgrounds.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} is more than just a collection of artifacts—it's a gateway to understanding. The museum's thoughtful curation and engaging displays make complex subjects accessible and fascinating.`,
+                (t, s) => `Experience the wonder of ${t}${s ? ` (${s})` : ''}, where every exhibit tells a story and every artifact has a tale to tell. This museum creates an environment where learning feels like discovery.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers visitors the opportunity to explore the world through its collections. Whether you're interested in art, history, science, or culture, you'll find something here that captivates your imagination.`,
+                (t, s) => `Join us at ${t}${s ? ` (${s})` : ''} for an educational adventure that's both informative and inspiring. The museum's commitment to accessibility means that complex subjects are presented in ways that engage visitors of all ages.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} showcases the power of museums to preserve and share knowledge. Through carefully designed exhibits and interactive displays, visitors can explore subjects in depth while having fun.`,
+                (t, s) => `Discover the collections of ${t}${s ? ` (${s})` : ''}, where each visit offers new insights and discoveries. The museum's rotating exhibits and permanent collections ensure that there's always something new to explore.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} creates an environment where curiosity is rewarded. The museum's exhibits are designed to spark questions and encourage exploration, making it a perfect destination for lifelong learners.`,
+                (t, s) => `Experience the educational mission of ${t}${s ? ` (${s})` : ''}, where knowledge is presented in engaging and accessible ways. This museum proves that learning can be both fun and meaningful.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers a journey through history, art, and culture that's both comprehensive and approachable. The museum's thoughtful curation ensures that visitors leave with new understanding and appreciation.`,
+                (t, s) => `Visit ${t}${s ? ` (${s})` : ''} and discover how museums can bring the past to life. Through artifacts, exhibits, and interactive displays, visitors can connect with history in meaningful and personal ways.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} demonstrates the importance of preserving and sharing cultural heritage. The museum's collections serve as a bridge between the past and present, helping visitors understand how we got to where we are today.`,
+                (t, s) => `Explore the wonders of ${t}${s ? ` (${s})` : ''}, where every exhibit is an opportunity to learn something new. The museum's commitment to education and engagement makes it a valuable resource for the community.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers an immersive experience that goes beyond traditional museum displays. Through innovative presentation and interactive elements, visitors become active participants in their own learning.`,
+                (t, s) => `Discover why ${t}${s ? ` (${s})` : ''} is considered one of the region's premier cultural destinations. The museum's combination of exceptional collections and thoughtful presentation creates an experience that's both educational and enjoyable.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} showcases the diversity of human achievement and creativity. From ancient artifacts to contemporary works, the museum's collections tell the story of human culture and innovation.`,
+                (t, s) => `Experience the educational value of ${t}${s ? ` (${s})` : ''}, where complex subjects are made accessible through thoughtful curation and engaging presentation. This museum makes learning an adventure.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers visitors the chance to explore subjects in depth while maintaining an atmosphere of discovery and wonder. The museum's exhibits are designed to inspire curiosity and encourage further exploration.`,
+                (t, s) => `Join us at ${t}${s ? ` (${s})` : ''} for an experience that combines education with entertainment. The museum's innovative approach to presentation ensures that visitors of all ages will find something that captivates their interest.`
+            ],
+            sports: [
+                (t, s) => `${t}${s ? ` - ${s}` : ''} promises an exciting display of athleticism and competition. Whether you're a dedicated fan or new to the sport, the energy and intensity of live competition create an atmosphere that's both thrilling and memorable.`,
+                (t, s) => `Experience the thrill of live sports at ${t}${s ? ` (${s})` : ''}. There's nothing quite like being in the stands as athletes push themselves to the limit, creating moments of triumph and drama that you'll remember forever.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} brings together the best athletes and the most passionate fans for an event that showcases the pinnacle of competitive sports. This is where dedication meets opportunity.`,
+                (t, s) => `Join us for ${t}${s ? ` (${s})` : ''}, where every play matters and every moment counts. The intensity of live competition creates an atmosphere that's electric, making this a must-see event for sports enthusiasts.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers an opportunity to witness athletic excellence in person. The combination of skill, strategy, and determination on display makes every game an event worth attending.`,
+                (t, s) => `Experience the passion and energy of ${t}${s ? ` (${s})` : ''}, where athletes and fans come together to celebrate the spirit of competition. This event showcases why sports remain one of the most compelling forms of entertainment.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} delivers the kind of live sports experience that keeps fans coming back. The unpredictability of competition and the skill of the athletes create moments of pure excitement.`,
+                (t, s) => `Don't miss ${t}${s ? ` (${s})` : ''}, an event that showcases the best of what sports have to offer. From the opening moments to the final play, this is competition at its finest.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} brings together top-tier athletes in a setting that amplifies the drama of competition. This is where individual effort meets team strategy, creating compelling narratives in real time.`,
+                (t, s) => `Experience the camaraderie and competition of ${t}${s ? ` (${s})` : ''}, where the shared experience of watching great athletes perform creates connections among fans. This is sports as community.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers an evening of high-stakes competition where every decision matters. The skill and determination of the athletes, combined with the energy of the crowd, create an unforgettable atmosphere.`,
+                (t, s) => `Join us for ${t}${s ? ` (${s})` : ''}, where the best athletes compete at the highest level. This event demonstrates why live sports remain one of the most engaging forms of entertainment.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} showcases athletic excellence in an environment that celebrates both individual achievement and team success. This is competition that inspires and entertains.`,
+                (t, s) => `Experience the intensity of ${t}${s ? ` (${s})` : ''}, where athletes push beyond their limits in pursuit of victory. The drama of live competition creates moments that can't be scripted or predicted.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} brings the excitement of professional sports to life. The combination of world-class athletes and passionate fans creates an atmosphere that's both electric and memorable.`,
+                (t, s) => `Don't miss the opportunity to see ${t}${s ? ` (${s})` : ''} live. There's something special about being in the arena when history is made, when underdogs triumph, or when champions defend their titles.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers a sports experience that goes beyond the game itself. The strategy, the skill, and the sheer determination on display make this an event worth experiencing in person.`,
+                (t, s) => `Experience the thrill of ${t}${s ? ` (${s})` : ''}, where every moment could be the one that changes everything. The unpredictability of live competition is what makes sports so compelling.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} showcases why sports continue to captivate audiences around the world. The combination of athletic excellence and competitive drama creates an experience that's both entertaining and inspiring.`,
+                (t, s) => `Join us for ${t}${s ? ` (${s})` : ''}, an event that celebrates the best of competitive sports. Whether you're a lifelong fan or new to the sport, you'll find something here that captures your attention and keeps you engaged.`
+            ],
+            workshop: [
+                (t, s) => `${t}${s ? ` - ${s}` : ''} provides a hands-on learning experience where you can develop new skills and creativity. This interactive session offers practical knowledge and the opportunity to create something unique while learning from experienced instructors.`,
+                (t, s) => `Join us for ${t}${s ? ` (${s})` : ''}, a workshop designed to help you learn by doing. This hands-on approach ensures that you'll leave with both new skills and something tangible you've created yourself.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers the perfect opportunity to explore a new craft or deepen your existing skills. The workshop format allows for personalized attention and the chance to ask questions as you learn.`,
+                (t, s) => `Experience the satisfaction of learning something new at ${t}${s ? ` (${s})` : ''}. This workshop combines expert instruction with hands-on practice, creating an environment where skills develop naturally.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} is designed for anyone who wants to learn in a supportive, interactive environment. Whether you're a complete beginner or looking to refine your skills, this workshop has something to offer.`,
+                (t, s) => `Discover your creative potential at ${t}${s ? ` (${s})` : ''}. This workshop provides the tools, materials, and guidance you need to explore new techniques and create something you can be proud of.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} brings together learning and creativity in a format that's both educational and enjoyable. The hands-on nature of the workshop ensures that you'll remember what you've learned.`,
+                (t, s) => `Join us for ${t}${s ? ` (${s})` : ''}, where expert instruction meets hands-on practice. This workshop format allows you to learn at your own pace while receiving guidance from experienced practitioners.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers a unique learning experience that goes beyond traditional classes. The workshop format encourages experimentation and provides the support you need to try new things.`,
+                (t, s) => `Experience the joy of learning through doing at ${t}${s ? ` (${s})` : ''}. This workshop creates an environment where mistakes are part of the learning process and every participant can succeed.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} is perfect for anyone looking to develop practical skills in a collaborative setting. The workshop format allows you to learn from both the instructor and your fellow participants.`,
+                (t, s) => `Discover new techniques and approaches at ${t}${s ? ` (${s})` : ''}. This workshop provides a comprehensive introduction to the subject while leaving room for individual exploration and creativity.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers a learning experience that's both structured and flexible. The workshop format allows instructors to adapt to the needs of participants while maintaining a clear learning path.`,
+                (t, s) => `Join us for ${t}${s ? ` (${s})` : ''}, where you'll learn by doing in a supportive environment. This workshop is designed to build confidence as you build skills, creating a positive learning experience.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} provides the perfect introduction to a new skill or craft. The workshop format ensures that you'll have hands-on experience and leave with a solid foundation to build upon.`,
+                (t, s) => `Experience the collaborative learning environment of ${t}${s ? ` (${s})` : ''}. This workshop brings together people with shared interests, creating opportunities to learn from each other as well as from the instructor.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} is designed to make learning accessible and enjoyable. The workshop format removes barriers to entry, allowing anyone to explore new skills regardless of their prior experience.`,
+                (t, s) => `Join us for ${t}${s ? ` (${s})` : ''}, a workshop that balances instruction with independence. You'll receive expert guidance while having the freedom to explore and experiment at your own pace.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers a comprehensive learning experience in a condensed format. The workshop structure ensures that you'll cover a lot of ground while still having time for hands-on practice.`,
+                (t, s) => `Discover the satisfaction of creating something with your own hands at ${t}${s ? ` (${s})` : ''}. This workshop provides the skills, materials, and support you need to turn ideas into reality.`
+            ],
+            class: [
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers a structured learning environment where you can improve your skills and meet like-minded people. Whether you're a beginner or looking to advance your abilities, this class provides valuable instruction and a supportive community.`,
+                (t, s) => `Join us for ${t}${s ? ` (${s})` : ''}, a class designed to help you progress at your own pace while receiving expert guidance. The structured format ensures consistent progress while allowing for individual attention.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} provides a comprehensive learning experience that builds skills systematically. The class format allows for regular practice and feedback, creating an ideal environment for skill development.`,
+                (t, s) => `Experience the benefits of structured learning at ${t}${s ? ` (${s})` : ''}. This class offers a clear curriculum and experienced instruction, making it perfect for anyone serious about improving their abilities.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} is designed to help you achieve your goals through consistent practice and expert guidance. The class format provides the structure and support needed for meaningful progress.`,
+                (t, s) => `Join us for ${t}${s ? ` (${s})` : ''}, where learning happens in a supportive group environment. The class format allows you to learn from the instructor while also benefiting from the experiences of your classmates.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers a progressive learning experience that takes you from basics to advanced techniques. The structured curriculum ensures that each session builds on what you've learned before.`,
+                (t, s) => `Discover the value of regular practice at ${t}${s ? ` (${s})` : ''}. This class provides the consistency and structure needed to develop skills effectively, with each session contributing to your overall progress.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} creates an environment where improvement is both expected and supported. The class format provides regular opportunities for practice, feedback, and refinement of your skills.`,
+                (t, s) => `Experience the benefits of group learning at ${t}${s ? ` (${s})` : ''}. This class combines expert instruction with the motivation and camaraderie that comes from learning alongside others.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} is perfect for anyone looking to develop skills in a structured, supportive environment. The class format provides the consistency and guidance needed to make real progress.`,
+                (t, s) => `Join us for ${t}${s ? ` (${s})` : ''}, where you'll find a community of learners all working toward similar goals. The class format creates opportunities for both individual growth and group support.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers a learning experience that balances structure with flexibility. The class provides a clear curriculum while allowing instructors to adapt to the needs of participants.`,
+                (t, s) => `Discover the power of consistent practice at ${t}${s ? ` (${s})` : ''}. This class provides the regular schedule and expert guidance needed to develop skills effectively over time.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} is designed to help you build skills progressively, with each class session contributing to your overall development. The structured format ensures that you're always moving forward.`,
+                (t, s) => `Join us for ${t}${s ? ` (${s})` : ''}, a class that combines expert instruction with a supportive learning community. The regular schedule and consistent format make it easy to commit to your own improvement.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers a comprehensive approach to skill development. The class format provides both the structure needed for progress and the flexibility to address individual questions and needs.`,
+                (t, s) => `Experience the benefits of regular instruction at ${t}${s ? ` (${s})` : ''}. This class provides consistent opportunities to learn, practice, and receive feedback, creating an ideal environment for skill development.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} creates a learning environment where improvement is the focus. The class format ensures that you have regular opportunities to practice, ask questions, and refine your techniques.`,
+                (t, s) => `Join us for ${t}${s ? ` (${s})` : ''}, where structured learning meets individual attention. This class provides the framework for skill development while allowing instructors to address the specific needs of each participant.`
+            ],
+            kids: [
+                (t, s) => `${t}${s ? ` - ${s}` : ''} is a family-friendly destination that offers fun and educational experiences for children. This engaging environment provides interactive activities and exhibits designed to spark curiosity and create lasting memories for the whole family.`,
+                (t, s) => `Bring the whole family to ${t}${s ? ` (${s})` : ''}, where learning and fun go hand in hand. This destination is designed to engage young minds while providing entertainment that parents can enjoy too.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers an environment where children can explore, learn, and play in a safe and stimulating setting. The interactive exhibits and activities are designed to spark curiosity and encourage discovery.`,
+                (t, s) => `Experience the joy of discovery at ${t}${s ? ` (${s})` : ''}, where every visit offers new opportunities for learning and fun. This family-friendly destination creates experiences that children will remember and parents will appreciate.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} is designed to make learning an adventure. The hands-on exhibits and interactive displays engage children's natural curiosity while providing educational value that parents can appreciate.`,
+                (t, s) => `Join us at ${t}${s ? ` (${s})` : ''} for a day of family fun that's both entertaining and educational. This destination proves that learning can be exciting when it's presented in engaging and interactive ways.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers experiences that are designed specifically for young visitors. The exhibits and activities are created to be both age-appropriate and intellectually stimulating, ensuring that children stay engaged.`,
+                (t, s) => `Discover why ${t}${s ? ` (${s})` : ''} is a favorite destination for families. The combination of fun activities and educational content creates an experience that children love and parents value.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} creates an environment where children can learn through play and exploration. The interactive nature of the exhibits ensures that learning feels like an adventure rather than a lesson.`,
+                (t, s) => `Experience the wonder of ${t}${s ? ` (${s})` : ''}, where every corner offers something new to discover. This family-friendly destination is designed to keep children engaged while providing educational value.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers activities and exhibits that grow with your child. Whether they're toddlers or tweens, there's something here that will capture their interest and spark their imagination.`,
+                (t, s) => `Join us for a day of family fun at ${t}${s ? ` (${s})` : ''}. This destination combines entertainment with education, creating experiences that are enjoyable for the whole family while providing valuable learning opportunities.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} is designed to make learning accessible and enjoyable for children. The interactive exhibits remove barriers to understanding, making complex concepts approachable and fun.`,
+                (t, s) => `Discover the educational value of ${t}${s ? ` (${s})` : ''}, where fun and learning are seamlessly integrated. This destination proves that the best education happens when children are having a great time.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers an environment where children can explore at their own pace. The self-directed nature of many exhibits allows young visitors to follow their interests and curiosity.`,
+                (t, s) => `Experience the excitement of ${t}${s ? ` (${s})` : ''}, where every visit feels like a new adventure. The rotating exhibits and interactive displays ensure that there's always something fresh to discover.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} creates memories that last a lifetime. The combination of engaging activities and educational content makes this a destination that families return to again and again.`,
+                (t, s) => `Join us at ${t}${s ? ` (${s})` : ''} for an experience that's designed with families in mind. The destination offers activities that engage children while providing enough variety to keep the whole family entertained.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers the perfect balance of entertainment and education. The interactive exhibits are designed to be both fun and informative, creating an experience that children enjoy and parents appreciate.`,
+                (t, s) => `Discover why ${t}${s ? ` (${s})` : ''} is considered one of the best family destinations. The combination of engaging exhibits, educational value, and family-friendly amenities creates an experience that's hard to beat.`
+            ],
+            romantic: [
+                (t, s) => `${t}${s ? ` - ${s}` : ''} provides the perfect setting for a romantic outing. This intimate and charming destination offers an atmosphere that's ideal for couples looking to spend quality time together in a special and memorable way.`,
+                (t, s) => `Create lasting memories at ${t}${s ? ` (${s})` : ''}, where romance and ambiance come together to create the perfect date night destination. This is the kind of place where special moments happen naturally.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers an intimate atmosphere that's perfect for couples. The combination of beautiful surroundings and thoughtful details creates an environment where romance can flourish.`,
+                (t, s) => `Experience the romance of ${t}${s ? ` (${s})` : ''}, where every detail is designed to create a special atmosphere. This destination understands what makes a romantic experience memorable.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} is the perfect backdrop for a romantic evening. The intimate setting and attention to detail create an environment where couples can focus on each other and create new memories together.`,
+                (t, s) => `Join us for a romantic experience at ${t}${s ? ` (${s})` : ''}. This destination offers the perfect combination of ambiance, service, and atmosphere to make any occasion feel special.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} creates an environment where romance feels natural. The thoughtful design and intimate atmosphere provide the perfect setting for couples to connect and enjoy each other's company.`,
+                (t, s) => `Discover the romantic charm of ${t}${s ? ` (${s})` : ''}, where every element is designed to enhance your time together. This destination understands that romance is in the details.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers couples the perfect escape from everyday life. The intimate atmosphere and special touches create an environment where you can focus on what matters most—each other.`,
+                (t, s) => `Experience the intimacy of ${t}${s ? ` (${s})` : ''}, where the setting enhances the connection between couples. This destination creates spaces that feel both special and comfortable.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} is designed to make every visit feel like a special occasion. The romantic atmosphere and attention to detail ensure that couples leave with wonderful memories.`,
+                (t, s) => `Join us for a romantic evening at ${t}${s ? ` (${s})` : ''}. This destination offers the perfect setting for anniversaries, proposals, or simply spending quality time together.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} creates an atmosphere where romance can flourish naturally. The combination of beautiful surroundings and intimate spaces makes this the perfect destination for couples.`,
+                (t, s) => `Experience the special atmosphere of ${t}${s ? ` (${s})` : ''}, where every detail contributes to a romantic experience. This destination understands how to create moments that couples will treasure.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers couples an escape into a world designed for romance. The intimate setting and thoughtful touches create an environment where special moments happen naturally.`,
+                (t, s) => `Discover why ${t}${s ? ` (${s})` : ''} is a favorite destination for couples. The romantic atmosphere and attention to detail make every visit feel like a celebration of your relationship.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} provides the perfect setting for couples to reconnect and create new memories. The intimate atmosphere ensures that you can focus on each other in a beautiful, comfortable environment.`,
+                (t, s) => `Join us at ${t}${s ? ` (${s})` : ''} for a romantic experience that's both intimate and memorable. This destination creates an atmosphere where couples can enjoy each other's company in a special setting.`,
+                (t, s) => `${t}${s ? ` - ${s}` : ''} offers the perfect blend of romance and comfort. The intimate atmosphere and thoughtful design create an environment where couples can relax and enjoy each other's company.`,
+                (t, s) => `Experience the romantic ambiance of ${t}${s ? ` (${s})` : ''}, where every element is designed to enhance your time together. This destination creates the perfect setting for couples looking to celebrate their connection.`
+            ]
+        };
+        
         // Function to generate a description paragraph for an event
-        function generateEventDescription(event) {
+        function generateEventDescription(event, eventIndex = -1) {
             const type = event.type || 'event';
             const title = event.title || 'This event';
             const subtitle = event.subtitle || '';
             
-            const descriptions = {
-                movie: `${title}${subtitle ? ` (${subtitle})` : ''} is a captivating cinematic experience that promises to engage audiences with its compelling narrative and visual storytelling. Whether you're a fan of ${subtitle || 'this genre'} or looking for something new, this film offers an immersive escape into its carefully crafted world.`,
-                concert: `${title}${subtitle ? ` - ${subtitle}` : ''} brings an electrifying live music experience that you won't want to miss. The energy and atmosphere of a live performance create unforgettable memories, making this a perfect opportunity to enjoy great music in an exciting setting.`,
-                theatre: `${title}${subtitle ? ` (${subtitle})` : ''} presents a powerful theatrical production that showcases exceptional acting and stagecraft. This live performance offers a unique opportunity to experience storytelling in its most dynamic form, bringing the narrative to life right before your eyes.`,
-                sports: `${title}${subtitle ? ` - ${subtitle}` : ''} promises an exciting display of athleticism and competition. Whether you're a dedicated fan or new to the sport, the energy and intensity of live competition create an atmosphere that's both thrilling and memorable.`,
-                restaurant: `${title}${subtitle ? ` - ${subtitle}` : ''} offers a delightful culinary experience that combines great food with a welcoming atmosphere. Perfect for a special occasion or a casual meal, this dining destination provides an opportunity to savor carefully prepared dishes in a comfortable setting.`,
-                museum: `${title}${subtitle ? ` - ${subtitle}` : ''} invites you to explore fascinating exhibits and collections that tell compelling stories. This cultural destination offers an enriching experience for visitors of all ages, providing insights into art, history, or science in an engaging and educational environment.`,
-                workshop: `${title}${subtitle ? ` - ${subtitle}` : ''} provides a hands-on learning experience where you can develop new skills and creativity. This interactive session offers practical knowledge and the opportunity to create something unique while learning from experienced instructors.`,
-                class: `${title}${subtitle ? ` - ${subtitle}` : ''} offers a structured learning environment where you can improve your skills and meet like-minded people. Whether you're a beginner or looking to advance your abilities, this class provides valuable instruction and a supportive community.`,
-                kids: `${title}${subtitle ? ` - ${subtitle}` : ''} is a family-friendly destination that offers fun and educational experiences for children. This engaging environment provides interactive activities and exhibits designed to spark curiosity and create lasting memories for the whole family.`,
-                romantic: `${title}${subtitle ? ` - ${subtitle}` : ''} provides the perfect setting for a romantic outing. This intimate and charming destination offers an atmosphere that's ideal for couples looking to spend quality time together in a special and memorable way.`
-            };
+            // Get description generators for this event type
+            const generators = eventDescriptionGenerators[type];
+            if (!generators || generators.length === 0) {
+                return `${title}${subtitle ? ` - ${subtitle}` : ''} offers a unique and engaging experience that's worth exploring. This event provides an opportunity to discover something new and create lasting memories.`;
+            }
             
-            return descriptions[type] || `${title}${subtitle ? ` - ${subtitle}` : ''} offers a unique and engaging experience that's worth exploring. This event provides an opportunity to discover something new and create lasting memories.`;
+            // Use event index to consistently select a description (so same event always gets same description)
+            // If no index available, use a hash of the title
+            let seed = eventIndex >= 0 ? eventIndex : 0;
+            if (eventIndex < 0 && title) {
+                // Simple hash of title for consistent selection
+                for (let i = 0; i < title.length; i++) {
+                    seed = ((seed << 5) - seed) + title.charCodeAt(i);
+                    seed = seed & seed; // Convert to 32-bit integer
+                }
+            }
+            
+            // Select description generator based on seed
+            const descriptionIndex = Math.abs(seed) % generators.length;
+            const generator = generators[descriptionIndex];
+            
+            // Generate description with actual title and subtitle
+            return generator(title, subtitle);
         }
         
         // Function to get font family for event type
@@ -1887,6 +2312,20 @@
         let detailPanelSourceTile = null;
         let detailPanelSourceRect = null;
         
+        // Track favorited events (set of event indices)
+        const favoritedEvents = new Set();
+        
+        // Function to update favorite icon on a tile
+        function updateTileFavoriteIcon(eventIndex) {
+            const tile = gridContainer.querySelector(`.square[data-index="${eventIndex}"]`);
+            if (!tile) return;
+            
+            const favoriteIcon = tile.querySelector('.square-favorite');
+            if (favoriteIcon) {
+                favoriteIcon.style.display = favoritedEvents.has(eventIndex) ? 'flex' : 'none';
+            }
+        }
+        
         // Function to show detail panel for an event
         function showDetailPanel(eventIndex) {
             if (eventIndex < 0 || eventIndex >= allEvents.length) return;
@@ -1916,7 +2355,8 @@
             panelImage.alt = event.title || '';
             panelSubtitle.textContent = event.subtitle || '';
             panelDateTime.textContent = datetimeText || 'Date and time information';
-            panelDescription.textContent = generateEventDescription(event);
+            // Generate description
+            panelDescription.textContent = generateEventDescription(event, eventIndex);
             
             // Apply the event's font to the title
             const fontFamily = getFontForEventType(event.type);
@@ -1933,6 +2373,25 @@
                 panelTitle.textContent = event.title || '';
                 panelTitle.classList.remove('has-logo');
             }
+            
+            // Update favorite icon in detail panel
+            let favoriteIcon = panelContent.querySelector('.detail-panel-favorite');
+            if (favoritedEvents.has(eventIndex)) {
+                if (!favoriteIcon) {
+                    favoriteIcon = document.createElement('div');
+                    favoriteIcon.className = 'detail-panel-favorite';
+                    favoriteIcon.innerHTML = '❤️';
+                    panelContent.appendChild(favoriteIcon);
+                }
+                favoriteIcon.style.display = 'flex';
+            } else {
+                if (favoriteIcon) {
+                    favoriteIcon.style.display = 'none';
+                }
+            }
+            
+            // Store current event index for save button
+            panelContent.dataset.currentEventIndex = eventIndex;
             
             // Show panel and make it visible to measure
             panel.style.display = 'flex';
@@ -2039,6 +2498,15 @@
             const tile = e.target?.closest ? e.target.closest('.square') : null;
             if (!tile) return;
             
+            // Handle calendar tile clicks first - they should always be clickable
+            if (tile.classList.contains('calendar')) {
+                selectCalendarTile(tile);
+                hasDragged = false; // Reset for next interaction
+                tilePointerDownTime = 0;
+                tilePointerDownIndex = -1;
+                return;
+            }
+            
             const eventIndex = parseInt(tile.dataset.index || '-1', 10);
             
             // Time-based click detection: if pointerdown to click is < 0.2s, treat as click
@@ -2057,12 +2525,6 @@
             hasDragged = false;
             tilePointerDownTime = 0;
             tilePointerDownIndex = -1;
-            
-            // Handle calendar tile clicks
-            if (tile.classList.contains('calendar')) {
-                selectCalendarTile(tile);
-                return;
-            }
             
             // Handle event tile clicks (non-calendar tiles)
             if (eventIndex >= 0) {
@@ -2096,13 +2558,41 @@
             });
         }
         
-        // Button handlers (placeholder for now)
+        // Button handlers
         const detailPanelSave = document.getElementById('detailPanelSave');
         if (detailPanelSave) {
             detailPanelSave.addEventListener('click', (e) => {
                 e.stopPropagation();
-                // TODO: Implement save functionality
-                console.log('Save clicked');
+                const panelContent = document.querySelector('.detail-panel-content');
+                const eventIndex = parseInt(panelContent?.dataset.currentEventIndex || '-1', 10);
+                
+                if (eventIndex >= 0) {
+                    // Toggle favorite state
+                    if (favoritedEvents.has(eventIndex)) {
+                        favoritedEvents.delete(eventIndex);
+                    } else {
+                        favoritedEvents.add(eventIndex);
+                    }
+                    
+                    // Update UI
+                    updateTileFavoriteIcon(eventIndex);
+                    
+                    // Update detail panel favorite icon
+                    let favoriteIcon = panelContent.querySelector('.detail-panel-favorite');
+                    if (favoritedEvents.has(eventIndex)) {
+                        if (!favoriteIcon) {
+                            favoriteIcon = document.createElement('div');
+                            favoriteIcon.className = 'detail-panel-favorite';
+                            favoriteIcon.innerHTML = '❤️';
+                            panelContent.appendChild(favoriteIcon);
+                        }
+                        favoriteIcon.style.display = 'flex';
+                    } else {
+                        if (favoriteIcon) {
+                            favoriteIcon.style.display = 'none';
+                        }
+                    }
+                }
             });
         }
         
@@ -2137,6 +2627,7 @@
         let tentativeHorizontalStartY = 0;
         let tentativeHorizontalStartScrollX = 0;
         let hasDragged = false; // Track if any drag occurred to prevent click events
+        let hasSignificantDrag = false; // Track if drag was significant (more than just tiny movement)
         let tilePointerDownTime = 0; // Track when pointerdown happened on a tile
         let tilePointerDownIndex = -1; // Track which tile was pressed
         let tilePointerDownX = 0; // Track X position on pointerdown
@@ -2150,6 +2641,7 @@
             
             // Reset drag tracking for new interaction
             hasDragged = false;
+            hasSignificantDrag = false;
             // Track when and which tile was pressed for time-based click detection
             tilePointerDownTime = performance.now();
             tilePointerDownIndex = parseInt(tile.dataset.index || '-1', 10);
@@ -2238,6 +2730,7 @@
                 if (dx > dy) {
                     // Mark that a drag occurred
                     hasDragged = true;
+                    hasSignificantDrag = true; // This is a committed drag, so it's significant
                     
                     // Determine direction
                     const dxActual = e.clientX - tentativeHorizontalStartX;
@@ -2295,6 +2788,7 @@
                     // Vertical movement is greater (dy > dx) - commit to vertical drag immediately
                     // We already know totalDistance >= 6 and dy > dx, so we can commit right away
                     hasDragged = true;
+                    hasSignificantDrag = true; // This is a committed drag, so it's significant
                     
                     const dyActual = e.clientY - tentativeHorizontalStartY; // Use original start position
                     updateDragIndicator(dyActual > 0 ? 'drag down' : 'drag up');
@@ -2340,6 +2834,7 @@
             
             // Mark that a drag occurred
             hasDragged = true;
+            hasSignificantDrag = true; // Horizontal drag is always significant
             
             // Only use X movement (Y is locked at horizontalStartY)
             const dxActual = e.clientX - horizontalStartX;
@@ -2359,6 +2854,7 @@
                 // If we never committed to a drag, reset hasDragged
                 if (!horizontalDragCommitted && horizontalPointerId === null) {
                     hasDragged = false;
+                    hasSignificantDrag = false;
                     updateDragIndicator('no drag');
                     // Clear frame skip state if this was the pointer that caused it
                     if (frameSkippedPointerId === pointerIdToCheck) {
@@ -2471,32 +2967,50 @@
         gridContainer.addEventListener('pointerup', (e) => {
             // Check if this was a click (no drag, quick interaction)
             const tile = e.target?.closest ? e.target.closest('.square') : null;
+            
+            // Handle calendar tile clicks first - they should always be clickable
+            if (tile && tile.classList.contains('calendar')) {
+                selectCalendarTile(tile);
+                // Clear state
+                hasDragged = false;
+                hasSignificantDrag = false;
+                tilePointerDownTime = 0;
+                tilePointerDownIndex = -1;
+                pointerDownCalendarEl = null;
+                return;
+            }
+            
             if (tile && !tile.classList.contains('calendar')) {
                 const eventIndex = parseInt(tile.dataset.index || '-1', 10);
-                const pointerUpTime = performance.now();
-                const timeSinceDown = tilePointerDownTime > 0 ? (pointerUpTime - tilePointerDownTime) : 0;
-                const distanceX = Math.abs(e.clientX - tilePointerDownX);
-                const distanceY = Math.abs(e.clientY - tilePointerDownY);
-                const totalDistance = Math.sqrt(distanceX * distanceX + distanceY * distanceY);
                 
-                // If it was a quick tap (< 200ms) with minimal movement (< 5px) and no drag occurred, treat as click
-                const isClick = !hasDragged && 
-                               timeSinceDown < 200 && 
-                               totalDistance < 5 && 
-                               eventIndex === tilePointerDownIndex &&
-                               eventIndex >= 0;
-                
-                if (isClick) {
-                    // Handle click directly here
-                    showDetailPanel(eventIndex);
-                    // Clear state
-                    hasDragged = false;
-                    tilePointerDownTime = 0;
-                    tilePointerDownIndex = -1;
-                    frameSkippedPointerId = null;
-                    frameSkippedTileIndex = -1;
-                    // Don't call endHorizontal for clicks
-                    return;
+                // More forgiving click detection for touchpads
+                // If no significant drag occurred and we have a valid event index, treat as click
+                if (!hasSignificantDrag && eventIndex >= 0) {
+                    const pointerUpTime = performance.now();
+                    const timeSinceDown = tilePointerDownTime > 0 ? (pointerUpTime - tilePointerDownTime) : 0;
+                    const distanceX = tilePointerDownTime > 0 ? Math.abs(e.clientX - tilePointerDownX) : 0;
+                    const distanceY = tilePointerDownTime > 0 ? Math.abs(e.clientY - tilePointerDownY) : 0;
+                    const totalDistance = Math.sqrt(distanceX * distanceX + distanceY * distanceY);
+                    
+                    // Very forgiving: if no significant drag occurred, allow click
+                    // This handles touchpad cases where tiny movements might set hasDragged but not hasSignificantDrag
+                    const isClick = (!hasSignificantDrag) && 
+                                   (tilePointerDownTime === 0 || timeSinceDown < 500) && // Very generous time tolerance
+                                   (tilePointerDownTime === 0 || totalDistance < 15); // Very generous distance tolerance
+                    
+                    if (isClick) {
+                        // Handle click directly here
+                        showDetailPanel(eventIndex);
+                        // Clear state
+                        hasDragged = false;
+                        hasSignificantDrag = false;
+                        tilePointerDownTime = 0;
+                        tilePointerDownIndex = -1;
+                        frameSkippedPointerId = null;
+                        frameSkippedTileIndex = -1;
+                        // Don't call endHorizontal for clicks
+                        return;
+                    }
                 }
             }
             
@@ -2519,6 +3033,43 @@
 
         // Apply schedule/date-time labels
         applyEventSchedules();
+        
+        // Adjust chooser title letter spacing to fit screen width
+        function adjustChooserTitleSpacing() {
+            const title = document.querySelector('.chooser-title');
+            if (!title) return;
+            
+            const text = 'What would you like to do?';
+            const screenWidth = window.innerWidth;
+            const padding = 40; // Total horizontal padding
+            const availableWidth = screenWidth - padding;
+            
+            // Measure text width with no letter spacing
+            const tempSpan = document.createElement('span');
+            tempSpan.style.position = 'absolute';
+            tempSpan.style.visibility = 'hidden';
+            tempSpan.style.fontSize = '14px';
+            tempSpan.style.fontWeight = '600';
+            tempSpan.style.textTransform = 'uppercase';
+            tempSpan.style.letterSpacing = '0';
+            tempSpan.textContent = text;
+            document.body.appendChild(tempSpan);
+            const textWidth = tempSpan.offsetWidth;
+            document.body.removeChild(tempSpan);
+            
+            // Calculate letter spacing needed to fill available width
+            const numSpaces = text.length - 1; // Spaces between characters
+            const extraWidth = availableWidth - textWidth;
+            const letterSpacing = numSpaces > 0 ? (extraWidth / numSpaces) : 0;
+            
+            // Clamp to reasonable values (min 0, max 1em)
+            const clampedSpacing = Math.max(0, Math.min(letterSpacing, 16)); // 16px max (about 1em at 14px font)
+            title.style.letterSpacing = `${clampedSpacing}px`;
+        }
+        
+        // Adjust on load and resize
+        adjustChooserTitleSpacing();
+        window.addEventListener('resize', adjustChooserTitleSpacing);
         
         // Function to update row positions based on scroll
         // During snap animation, we can optionally force a specific row to be at center
@@ -3509,6 +4060,9 @@
                     tilePointerDownIndex = frameSkippedTileIndex;
                     tilePointerDownX = e.clientX;
                     tilePointerDownY = e.clientY;
+                    // Reset drag state when frame skips (tentative horizontal)
+                    hasDragged = false;
+                    hasSignificantDrag = false;
                 }
                 updateDragIndicatorDebug('frame skip', `tentative horizontal pid:${e.pointerId}`);
                 return; // Exit early - don't capture pointer or process vertical drag
@@ -3522,6 +4076,7 @@
             const tile = e.target?.closest ? e.target.closest('.square') : null;
             if (!tile) {
                 hasDragged = false;
+                hasSignificantDrag = false;
                 updateDragIndicator('no drag');
             } else {
                 // Track time for tile clicks even when handled by frame
@@ -3600,6 +4155,7 @@
                 if (dy > dx) {
                     // Mark that a drag occurred
                     hasDragged = true;
+                    hasSignificantDrag = true; // This is a committed drag, so it's significant
                     
                     // Determine direction
                     const dyActual = e.clientY - tentativeVerticalStartY;
@@ -3648,6 +4204,7 @@
             if (isDragging && activePointerId !== null && e.pointerId === activePointerId) {
                 // Mark that a drag occurred
                 hasDragged = true;
+                hasSignificantDrag = true; // Active drag is always significant
                 
                 // Determine direction
                 const dyActual = e.clientY - startY;
@@ -3675,6 +4232,7 @@
                 // If we never committed to a drag, reset hasDragged
                 if (!isDragging) {
                     hasDragged = false;
+                    hasSignificantDrag = false;
                 }
             }
             
@@ -3739,15 +4297,17 @@
         frame.addEventListener('pointerup', (e) => {
             // If frame skipped this pointer (tentative horizontal drag that never committed), treat as click
             if (frameSkippedPointerId === e.pointerId && frameSkippedTileIndex >= 0) {
-                // Check if it was a quick interaction (no drag committed)
+                // More forgiving click detection - if no drag occurred, it's a click
                 const pointerUpTime = performance.now();
                 const timeSinceDown = tilePointerDownTime > 0 ? (pointerUpTime - tilePointerDownTime) : 0;
-                const distanceX = Math.abs(e.clientX - tilePointerDownX);
-                const distanceY = Math.abs(e.clientY - tilePointerDownY);
+                const distanceX = tilePointerDownTime > 0 ? Math.abs(e.clientX - tilePointerDownX) : 0;
+                const distanceY = tilePointerDownTime > 0 ? Math.abs(e.clientY - tilePointerDownY) : 0;
                 const totalDistance = Math.sqrt(distanceX * distanceX + distanceY * distanceY);
-                const isQuickClick = !hasDragged && 
-                                    timeSinceDown < 200 && 
-                                    totalDistance < 5;
+                
+                // Very forgiving: if no significant drag occurred, allow click
+                const isQuickClick = !hasSignificantDrag && 
+                                    (tilePointerDownTime === 0 || timeSinceDown < 500) && // Very generous time tolerance
+                                    (tilePointerDownTime === 0 || totalDistance < 15); // Very generous distance tolerance
                 
                 if (isQuickClick) {
                     // This was a click - show detail panel
@@ -3758,6 +4318,41 @@
                     tilePointerDownTime = 0;
                     tilePointerDownIndex = -1;
                     hasDragged = false;
+                    hasSignificantDrag = false;
+                    return;
+                }
+            }
+            
+            // Also check for clicks on tiles even if frame didn't skip
+            // This handles cases where the tile was clicked but frame didn't skip
+            const tile = e.target?.closest ? e.target.closest('.square') : null;
+            
+            // Handle calendar tile clicks first - they should always be clickable
+            if (tile && tile.classList.contains('calendar')) {
+                selectCalendarTile(tile);
+                // Clear state
+                hasDragged = false;
+                hasSignificantDrag = false;
+                tilePointerDownTime = 0;
+                tilePointerDownIndex = -1;
+                frameSkippedPointerId = null;
+                frameSkippedTileIndex = -1;
+                pointerDownCalendarEl = null;
+                return;
+            }
+            
+            if (tile && !tile.classList.contains('calendar') && !hasSignificantDrag) {
+                const eventIndex = parseInt(tile.dataset.index || '-1', 10);
+                if (eventIndex >= 0) {
+                    // If no significant drag occurred and we're on a tile, treat as click
+                    showDetailPanel(eventIndex);
+                    // Clear state
+                    hasDragged = false;
+                    hasSignificantDrag = false;
+                    tilePointerDownTime = 0;
+                    tilePointerDownIndex = -1;
+                    frameSkippedPointerId = null;
+                    frameSkippedTileIndex = -1;
                     return;
                 }
             }
