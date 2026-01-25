@@ -325,6 +325,7 @@
             text-align: right;
         }
         
+        
         .chooser-title {
             position: fixed;
             top: 0;
@@ -469,6 +470,101 @@
             overflow-y: auto;
             min-height: 0;
             max-height: 300px;
+        }
+        
+        .calendar-grid-container {
+            flex: 1 1 auto;
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 20px;
+            min-height: 0;
+        }
+        
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            border: 2px solid #666;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        
+        .calendar-header-row {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            border-bottom: 2px solid #666;
+            background: rgba(0, 0, 0, 0.05);
+        }
+        
+        .calendar-day-label {
+            text-align: center;
+            font-weight: 600;
+            font-size: 14px;
+            color: #333;
+            padding: 10px 4px;
+            border-right: 1px solid #666;
+        }
+        
+        .calendar-day-label:last-child {
+            border-right: none;
+        }
+        
+        .calendar-day {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.8);
+            font-size: 16px;
+            color: #333;
+            position: relative;
+            cursor: pointer;
+            transition: background 0.2s;
+            border-right: 1px solid #666;
+            border-bottom: 1px solid #666;
+            min-height: 50px;
+        }
+        
+        .calendar-day:nth-child(7n) {
+            border-right: none;
+        }
+        
+        .calendar-day:hover {
+            background: rgba(173, 216, 230, 0.3);
+        }
+        
+        .calendar-day.empty {
+            background: rgba(0, 0, 0, 0.02);
+            cursor: default;
+        }
+        
+        .calendar-day.today {
+            background: rgba(200, 255, 200, 0.6); /* Pale green for today */
+            font-weight: 600;
+        }
+        
+        .calendar-day.past {
+            color: #999; /* Grey for past days */
+        }
+        
+        .calendar-day.past .calendar-day-number {
+            color: #999;
+        }
+        
+        .calendar-day.favorite {
+            background: rgba(255, 200, 200, 0.6);
+        }
+        
+        .calendar-day.favorite .calendar-day-number {
+            display: none;
+        }
+        
+        .calendar-day.favorite::before {
+            content: '❤️';
+            font-size: 20px;
+        }
+        
+        .calendar-day-number {
+            display: block;
         }
         
         .detail-panel-actions {
@@ -1877,7 +1973,7 @@
         }
 
         let selectedCalendarEl = null;
-        function selectCalendarTile(el) {
+        function selectCalendarTile(el, showPanel = true) {
             if (!el) return;
             if (selectedCalendarEl) selectedCalendarEl.classList.remove('selected');
             selectedCalendarEl = el;
@@ -1886,8 +1982,10 @@
             const monthIndex = parseInt(el.dataset.monthIndex || '0', 10);
             const year = parseInt(el.dataset.year || '0', 10);
             
-            // Show detail panel for the selected month
-            showCalendarDetailPanel(el, monthIndex, year);
+            // Show detail panel for the selected month (unless showPanel is false)
+            if (showPanel) {
+                showCalendarDetailPanel(el, monthIndex, year);
+            }
         }
         
         // Function to show detail panel for a calendar month
@@ -1899,6 +1997,9 @@
             const panelSubtitle = document.getElementById('detailPanelSubtitle');
             const panelDateTime = document.getElementById('detailPanelDateTime');
             const panelDescription = document.getElementById('detailPanelDescription');
+            const detailPanelSave = document.getElementById('detailPanelSave');
+            const detailPanelShare = document.getElementById('detailPanelShare');
+            const detailPanelCalendar = document.getElementById('detailPanelCalendar');
             
             if (!panel || !tile) return;
             
@@ -1908,52 +2009,23 @@
             
             // Get month name
             const monthName = monthFull[monthIndex] || 'Month';
-            const monthAbbrName = monthAbbr[monthIndex] || 'MON';
             
             // Calculate days in month
             const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
             const firstDay = new Date(year, monthIndex, 1);
             const firstDayOfWeek = firstDay.getDay(); // 0 = Sunday, 1 = Monday, etc.
             
-            // Set panel content - extract image URL from tile's background image
-            let imageUrl = '';
-            if (tile.style.backgroundImage) {
-                const bgMatch = tile.style.backgroundImage.match(/url\(["']?([^"']+)["']?\)/);
-                if (bgMatch && bgMatch[1]) {
-                    imageUrl = bgMatch[1];
-                }
-            }
-            // If no background image, use the calendar tile's SVG data URL
-            if (!imageUrl) {
-                const eventIndex = parseInt(tile.dataset.index || '-1', 10);
-                if (eventIndex >= 0 && allEvents[eventIndex] && allEvents[eventIndex].imageUrl) {
-                    imageUrl = allEvents[eventIndex].imageUrl;
-                }
-            }
-            panelImage.src = imageUrl || '';
-            panelImage.alt = `${monthName} ${year}`;
+            // Set title and subtitle
             panelTitle.textContent = monthName;
             panelSubtitle.textContent = `${year}`;
-            panelDateTime.textContent = `${monthName} ${year}`;
             
-            // Generate description for the month
-            const today = new Date();
-            const isCurrentMonth = (monthIndex === today.getMonth() && year === today.getFullYear());
-            const isPastMonth = (year < today.getFullYear() || (year === today.getFullYear() && monthIndex < today.getMonth()));
-            const isFutureMonth = (year > today.getFullYear() || (year === today.getFullYear() && monthIndex > today.getMonth()));
-            
-            let description = `${monthName} ${year} has ${daysInMonth} days. `;
-            if (isCurrentMonth) {
-                description += `This is the current month. Today is ${today.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}. `;
-            } else if (isPastMonth) {
-                description += `This month has already passed. `;
-            } else if (isFutureMonth) {
-                const monthsAway = (year - today.getFullYear()) * 12 + (monthIndex - today.getMonth());
-                description += `This month is ${monthsAway} month${monthsAway !== 1 ? 's' : ''} away. `;
-            }
-            description += `The month starts on a ${firstDay.toLocaleDateString(undefined, { weekday: 'long' })}.`;
-            
-            panelDescription.textContent = description;
+            // Hide elements that shouldn't appear in calendar view
+            panelImage.style.display = 'none';
+            panelDateTime.style.display = 'none';
+            panelDescription.style.display = 'none';
+            if (detailPanelSave) detailPanelSave.style.display = 'none';
+            if (detailPanelCalendar) detailPanelCalendar.style.display = 'none';
+            if (detailPanelShare) detailPanelShare.style.display = 'flex'; // Show share button
             
             // Use a simple, clean font for calendar months
             panelTitle.style.fontFamily = 'system-ui, -apple-system, sans-serif';
@@ -1967,6 +2039,126 @@
             
             // Clear event index since this is a calendar month, not an event
             panelContent.dataset.currentEventIndex = '';
+            panelContent.dataset.calendarMonth = `${year}-${monthIndex}`;
+            
+            // Remove existing calendar grid if present
+            const existingGrid = panelContent.querySelector('.calendar-grid-container');
+            if (existingGrid) {
+                existingGrid.remove();
+            }
+            
+            // Create calendar grid container
+            const gridContainer = document.createElement('div');
+            gridContainer.className = 'calendar-grid-container';
+            
+            // Create header row with day labels
+            const headerRow = document.createElement('div');
+            headerRow.className = 'calendar-header-row';
+            const dayLabels = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+            dayLabels.forEach(label => {
+                const labelEl = document.createElement('div');
+                labelEl.className = 'calendar-day-label';
+                labelEl.textContent = label;
+                headerRow.appendChild(labelEl);
+            });
+            gridContainer.appendChild(headerRow);
+            
+            // Create calendar grid
+            const grid = document.createElement('div');
+            grid.className = 'calendar-grid';
+            
+            const today = new Date();
+            const isCurrentMonth = (monthIndex === today.getMonth() && year === today.getFullYear());
+            const todayDate = today.getDate();
+            
+            // Check which days have favorited events
+            // Map favorited events to their dates
+            const favoritedDaysForMonth = new Set();
+            const mainGridContainer = document.getElementById('gridContainer');
+            favoritedEvents.forEach(eventIndex => {
+                if (eventIndex >= 0 && eventIndex < allEvents.length && mainGridContainer) {
+                    const event = allEvents[eventIndex];
+                    // Try to extract date from event
+                    // Events might have date information in their datetime display
+                    const tile = mainGridContainer.querySelector(`.square[data-index="${eventIndex}"]`);
+                    if (tile) {
+                        const datetimeEl = tile.querySelector('.square-datetime');
+                        if (datetimeEl) {
+                            const datetimeText = datetimeEl.textContent;
+                            // Try to parse date from datetime text
+                            // This is a simple approach - you might need to adjust based on your date format
+                            const dateMatch = datetimeText.match(/\b(\d{1,2})\b/);
+                            if (dateMatch) {
+                                const day = parseInt(dateMatch[1], 10);
+                                if (day >= 1 && day <= daysInMonth) {
+                                    // Check if the event's month/year matches
+                                    // For now, we'll assume if the day matches and it's in the current month view
+                                    favoritedDaysForMonth.add(day);
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // Add empty cells for days before the first day of the month
+            for (let i = 0; i < firstDayOfWeek; i++) {
+                const emptyDay = document.createElement('div');
+                emptyDay.className = 'calendar-day empty';
+                grid.appendChild(emptyDay);
+            }
+            
+            // Add cells for each day of the month
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dayEl = document.createElement('div');
+                dayEl.className = 'calendar-day';
+                
+                // Add day number
+                const dayNumber = document.createElement('span');
+                dayNumber.className = 'calendar-day-number';
+                dayNumber.textContent = day;
+                dayEl.appendChild(dayNumber);
+                
+                // Check if this day is in the past (only for current month)
+                if (isCurrentMonth && day < todayDate) {
+                    dayEl.classList.add('past');
+                }
+                
+                // Check if this day is today
+                if (isCurrentMonth && day === todayDate) {
+                    dayEl.classList.add('today');
+                }
+                
+                // Check if this day has a favorited event or is manually favorited
+                const dayKey = `${year}-${monthIndex}-${day}`;
+                const hasFavorite = favoritedDays.has(dayKey) || favoritedDaysForMonth.has(day);
+                if (hasFavorite) {
+                    dayEl.classList.add('favorite');
+                }
+                
+                // Add click handler to toggle favorite
+                dayEl.addEventListener('click', () => {
+                    if (favoritedDays.has(dayKey)) {
+                        favoritedDays.delete(dayKey);
+                        dayEl.classList.remove('favorite');
+                    } else {
+                        favoritedDays.add(dayKey);
+                        dayEl.classList.add('favorite');
+                    }
+                });
+                
+                grid.appendChild(dayEl);
+            }
+            
+            gridContainer.appendChild(grid);
+            
+            // Insert calendar grid before the actions section
+            const actionsSection = panelContent.querySelector('.detail-panel-actions');
+            if (actionsSection) {
+                panelContent.insertBefore(gridContainer, actionsSection);
+            } else {
+                panelContent.appendChild(gridContainer);
+            }
             
             // Show panel and make it visible to measure
             panel.style.display = 'flex';
@@ -2314,6 +2506,8 @@
         
         // Track favorited events (set of event indices)
         const favoritedEvents = new Set();
+        // Track favorited days: key format is "year-monthIndex-day"
+        const favoritedDays = new Set();
         
         // Function to update favorite icon on a tile
         function updateTileFavoriteIcon(eventIndex) {
@@ -2338,6 +2532,23 @@
             const panelSubtitle = document.getElementById('detailPanelSubtitle');
             const panelDateTime = document.getElementById('detailPanelDateTime');
             const panelDescription = document.getElementById('detailPanelDescription');
+            const detailPanelSave = document.getElementById('detailPanelSave');
+            const detailPanelShare = document.getElementById('detailPanelShare');
+            const detailPanelCalendar = document.getElementById('detailPanelCalendar');
+            
+            // Restore normal view elements (in case we were showing calendar view)
+            panelImage.style.display = '';
+            panelDateTime.style.display = '';
+            panelDescription.style.display = '';
+            if (detailPanelSave) detailPanelSave.style.display = 'flex';
+            if (detailPanelShare) detailPanelShare.style.display = 'flex';
+            if (detailPanelCalendar) detailPanelCalendar.style.display = 'flex';
+            
+            // Remove calendar grid if present
+            const existingGrid = panelContent.querySelector('.calendar-grid-container');
+            if (existingGrid) {
+                existingGrid.remove();
+            }
             
             // Get the tile to extract datetime info and font, and get its position
             const tile = gridContainer.querySelector(`.square[data-index="${eventIndex}"]`);
@@ -2357,6 +2568,9 @@
             panelDateTime.textContent = datetimeText || 'Date and time information';
             // Generate description
             panelDescription.textContent = generateEventDescription(event, eventIndex);
+            
+            // Clear calendar month marker
+            panelContent.dataset.calendarMonth = '';
             
             // Apply the event's font to the title
             const fontFamily = getFontForEventType(event.type);
@@ -2447,6 +2661,27 @@
             const panel = document.getElementById('detailPanel');
             const panelContent = panel.querySelector('.detail-panel-content');
             
+            // Clear ALL drag state when panel is closed
+            isDragging = false;
+            hasDragged = false;
+            hasSignificantDrag = false;
+            if (activePointerId !== null) {
+                try { frame.releasePointerCapture(activePointerId); } catch {}
+                activePointerId = null;
+            }
+            tentativeVerticalPointerId = null;
+            tentativeHorizontalPointerId = null;
+            horizontalPointerId = null;
+            dragStartCenterRowIndex = null;
+            frame.style.cursor = 'default';
+            if (frozenScrollOffset !== null) {
+                frozenScrollOffset = null;
+            }
+            tilePointerDownTime = 0;
+            tilePointerDownIndex = -1;
+            frameSkippedPointerId = null;
+            frameSkippedTileIndex = -1;
+            
             if (!detailPanelSourceRect || !detailPanelSourceTile) {
                 // Fallback: just hide without animation
                 panel.classList.remove('active');
@@ -2501,9 +2736,22 @@
             // Handle calendar tile clicks first - they should always be clickable
             if (tile.classList.contains('calendar')) {
                 selectCalendarTile(tile);
-                hasDragged = false; // Reset for next interaction
+                // Clear ALL drag state to prevent getting stuck
+                hasDragged = false;
+                hasSignificantDrag = false;
                 tilePointerDownTime = 0;
                 tilePointerDownIndex = -1;
+                isDragging = false;
+                if (activePointerId !== null) {
+                    try { frame.releasePointerCapture(activePointerId); } catch {}
+                    activePointerId = null;
+                }
+                tentativeVerticalPointerId = null;
+                dragStartCenterRowIndex = null;
+                frame.style.cursor = 'default';
+                if (frozenScrollOffset !== null) {
+                    frozenScrollOffset = null;
+                }
                 return;
             }
             
@@ -2533,6 +2781,18 @@
                 // Handle event tile clicks (non-calendar tiles)
                 if (eventIndex >= 0) {
                     showDetailPanel(eventIndex);
+                    // Clear ALL drag state to prevent getting stuck
+                    isDragging = false;
+                    if (activePointerId !== null) {
+                        try { frame.releasePointerCapture(activePointerId); } catch {}
+                        activePointerId = null;
+                    }
+                    tentativeVerticalPointerId = null;
+                    dragStartCenterRowIndex = null;
+                    frame.style.cursor = 'default';
+                    if (frozenScrollOffset !== null) {
+                        frozenScrollOffset = null;
+                    }
                 }
                 return;
             }
@@ -2648,8 +2908,22 @@
         let frameSkippedTileIndex = -1; // Track which tile was pressed when frame skipped
 
         gridContainer.addEventListener('pointerdown', (e) => {
+            // Don't start drag if detail panel is visible
+            const panel = document.getElementById('detailPanel');
+            if (panel && panel.classList.contains('active')) {
+                return;
+            }
+            
             const tile = e.target?.closest ? e.target.closest('.square') : null;
-            if (!tile) return;
+            let tileTitle = 'none';
+            if (tile) {
+                const titleEl = tile.querySelector('.square-title');
+                tileTitle = titleEl ? titleEl.textContent : 'no title';
+            }
+            
+            if (!tile) {
+                return;
+            }
             
             // Reset drag tracking for new interaction
             hasDragged = false;
@@ -2733,8 +3007,13 @@
                 // Debug: show tentative state with origin values to verify we're using the right start point
                 updateDragIndicatorDebug('tentative', `dx:${dx.toFixed(1)} dy:${dy.toFixed(1)} dist:${totalDistance.toFixed(1)} | originY:${tentativeHorizontalStartY.toFixed(1)} currY:${e.clientY.toFixed(1)}`);
                 
-                // Wait until we have at least 6px of movement before deciding
-                if (totalDistance < 6) {
+                // Use different thresholds for mouse/trackpad vs touch
+                // Trackpads often have tiny movements even for clicks, so be more forgiving
+                const isMouse = e.pointerType === 'mouse';
+                const minDistance = isMouse ? 15 : 6; // Higher threshold for mouse/trackpad
+                
+                // Wait until we have enough movement before deciding
+                if (totalDistance < minDistance) {
                     return; // Not enough movement yet
                 }
                 
@@ -2742,7 +3021,8 @@
                 if (dx > dy) {
                     // Mark that a drag occurred
                     hasDragged = true;
-                    hasSignificantDrag = true; // This is a committed drag, so it's significant
+                    // DON'T set hasSignificantDrag here during tentative phase
+                    // We'll only set it when we commit to the drag and move significantly
                     
                     // Determine direction
                     const dxActual = e.clientX - tentativeHorizontalStartX;
@@ -2798,9 +3078,12 @@
                     return; // Done processing this event
                 } else {
                     // Vertical movement is greater (dy > dx) - commit to vertical drag immediately
-                    // We already know totalDistance >= 6 and dy > dx, so we can commit right away
+                    // We already know totalDistance >= minDistance and dy > dx, so we can commit right away
                     hasDragged = true;
-                    hasSignificantDrag = true; // This is a committed drag, so it's significant
+                    // Only mark as significant if movement is truly significant (higher threshold for mouse)
+                    const isMouse = e.pointerType === 'mouse';
+                    const significantThreshold = isMouse ? 20 : 10;
+                    hasSignificantDrag = totalDistance >= significantThreshold;
                     
                     const dyActual = e.clientY - tentativeHorizontalStartY; // Use original start position
                     updateDragIndicator(dyActual > 0 ? 'drag down' : 'drag up');
@@ -2846,7 +3129,14 @@
             
             // Mark that a drag occurred
             hasDragged = true;
-            hasSignificantDrag = true; // Horizontal drag is always significant
+            // For mouse/trackpad, only mark as significant if we've moved enough
+            const isMouse = e.pointerType === 'mouse';
+            if (isMouse) {
+                const dxActual = Math.abs(e.clientX - horizontalStartX);
+                hasSignificantDrag = dxActual >= 20; // Higher threshold for mouse/trackpad
+            } else {
+                hasSignificantDrag = true; // Touch/pen - horizontal drag is always significant
+            }
             
             // Only use X movement (Y is locked at horizontalStartY)
             const dxActual = e.clientX - horizontalStartX;
@@ -2977,8 +3267,31 @@
             }
         };
         gridContainer.addEventListener('pointerup', (e) => {
-            // Check if this was a click (no drag, quick interaction)
-            const tile = e.target?.closest ? e.target.closest('.square') : null;
+            // Find tile using stored index (more reliable than e.target.closest)
+            let tile = null;
+            let tileTitle = 'none';
+            if (tilePointerDownIndex >= 0) {
+                tile = gridContainer.querySelector(`.square[data-index="${tilePointerDownIndex}"]`);
+                if (tile) {
+                    const titleEl = tile.querySelector('.square-title');
+                    tileTitle = titleEl ? titleEl.textContent : 'no title';
+                }
+            }
+            // Fallback to e.target.closest if we don't have a stored index
+            if (!tile) {
+                tile = e.target?.closest ? e.target.closest('.square') : null;
+                if (tile) {
+                    const titleEl = tile.querySelector('.square-title');
+                    tileTitle = titleEl ? titleEl.textContent : 'no title';
+                }
+            }
+            
+            const pointerUpTime = performance.now();
+            const timeSinceDown = tilePointerDownTime > 0 ? (pointerUpTime - tilePointerDownTime) : 0;
+            const distanceX = tilePointerDownTime > 0 ? Math.abs(e.clientX - tilePointerDownX) : 0;
+            const distanceY = tilePointerDownTime > 0 ? Math.abs(e.clientY - tilePointerDownY) : 0;
+            const totalDistance = Math.sqrt(distanceX * distanceX + distanceY * distanceY);
+            
             
             // Handle calendar tile clicks first - they should always be clickable
             if (tile && tile.classList.contains('calendar')) {
@@ -2992,38 +3305,57 @@
                 return;
             }
             
-            if (tile && !tile.classList.contains('calendar')) {
-                const eventIndex = parseInt(tile.dataset.index || '-1', 10);
+            // Use stored index if available, otherwise try to get from tile
+            let eventIndex = tilePointerDownIndex;
+            if (eventIndex < 0 && tile) {
+                eventIndex = parseInt(tile.dataset.index || '-1', 10);
+            }
+            
+            if (tile && !tile.classList.contains('calendar') && eventIndex >= 0) {
+                // More forgiving click detection for touchpads and mouse
+                // Use different thresholds for mouse/trackpad vs touch
+                const isMouse = e.pointerType === 'mouse';
+                const maxClickDistance = isMouse ? 30 : 15; // Even more forgiving for mouse/trackpad
+                const maxClickTime = isMouse ? 800 : 500; // More time for mouse/trackpad
                 
-                // More forgiving click detection for touchpads
-                // If no significant drag occurred and we have a valid event index, treat as click
-                if (!hasSignificantDrag && eventIndex >= 0) {
-                    const pointerUpTime = performance.now();
-                    const timeSinceDown = tilePointerDownTime > 0 ? (pointerUpTime - tilePointerDownTime) : 0;
-                    const distanceX = tilePointerDownTime > 0 ? Math.abs(e.clientX - tilePointerDownX) : 0;
-                    const distanceY = tilePointerDownTime > 0 ? Math.abs(e.clientY - tilePointerDownY) : 0;
-                    const totalDistance = Math.sqrt(distanceX * distanceX + distanceY * distanceY);
-                    
-                    // Very forgiving: if no significant drag occurred, allow click
-                    // This handles touchpad cases where tiny movements might set hasDragged but not hasSignificantDrag
-                    const isClick = (!hasSignificantDrag) && 
-                                   (tilePointerDownTime === 0 || timeSinceDown < 500) && // Very generous time tolerance
-                                   (tilePointerDownTime === 0 || totalDistance < 15); // Very generous distance tolerance
-                    
-                    if (isClick) {
-                        // Handle click directly here
-                        showDetailPanel(eventIndex);
-                        // Clear state
-                        hasDragged = false;
-                        hasSignificantDrag = false;
-                        tilePointerDownTime = 0;
-                        tilePointerDownIndex = -1;
-                        frameSkippedPointerId = null;
-                        frameSkippedTileIndex = -1;
-                        // Don't call endHorizontal for clicks
-                        return;
-                    }
+                // For mouse/trackpad, completely ignore hasSignificantDrag - only check distance and time
+                // For touch, require hasSignificantDrag to be false
+                let isClick = false;
+                if (isMouse) {
+                    // Mouse/trackpad: ignore hasSignificantDrag, only check actual movement
+                    isClick = (tilePointerDownTime === 0 || timeSinceDown < maxClickTime) && 
+                             (tilePointerDownTime === 0 || totalDistance < maxClickDistance);
+                } else {
+                    // Touch: require no significant drag
+                    isClick = !hasSignificantDrag && 
+                             (tilePointerDownTime === 0 || timeSinceDown < maxClickTime) && 
+                             (tilePointerDownTime === 0 || totalDistance < maxClickDistance);
                 }
+                
+                if (isClick) {
+                    // Handle click directly here
+                    showDetailPanel(eventIndex);
+                    // Clear ALL drag state to prevent getting stuck
+                    hasDragged = false;
+                    hasSignificantDrag = false;
+                    tilePointerDownTime = 0;
+                    tilePointerDownIndex = -1;
+                    frameSkippedPointerId = null;
+                    frameSkippedTileIndex = -1;
+                    // Clear drag state variables
+                    isDragging = false;
+                    if (activePointerId !== null) {
+                        try { frame.releasePointerCapture(activePointerId); } catch {}
+                        activePointerId = null;
+                    }
+                    tentativeVerticalPointerId = null;
+                    dragStartCenterRowIndex = null;
+                    frame.style.cursor = 'default';
+                    // Don't call endHorizontal for clicks
+                    return;
+                } else {
+                }
+            } else if (eventIndex < 0) {
             }
             
             // Normal pointerup handling for drags
@@ -3040,8 +3372,8 @@
             }
         });
 
-        // Default-select the current month (leftmost calendar tile)
-        selectCalendarTile(gridContainer.querySelector('.square.calendar'));
+        // Default-select the current month (leftmost calendar tile) without showing the detail panel
+        selectCalendarTile(gridContainer.querySelector('.square.calendar'), false);
 
         // Apply schedule/date-time labels
         applyEventSchedules();
@@ -3433,12 +3765,51 @@
         async function hydrateRealWorldEvents() {
             const sparqlEndpoint = 'https://query.wikidata.org/sparql';
 
-            const wikidataFetch = async (sparql) => {
+            // Rate limiting: track last request time and add delays
+            let lastWikidataRequest = 0;
+            const minRequestInterval = 1000; // 1 second between requests
+            
+            const wikidataFetch = async (sparql, retryCount = 0) => {
+                // Rate limiting: wait if we made a request too recently
+                const now = Date.now();
+                const timeSinceLastRequest = now - lastWikidataRequest;
+                if (timeSinceLastRequest < minRequestInterval) {
+                    await new Promise(resolve => setTimeout(resolve, minRequestInterval - timeSinceLastRequest));
+                }
+                lastWikidataRequest = Date.now();
+                
                 const url = `${sparqlEndpoint}?format=json&query=${encodeURIComponent(sparql)}`;
-                const res = await fetch(url, {
-                    headers: { 'Accept': 'application/sparql-results+json' }
-                });
-                if (!res.ok) throw new Error(`Wikidata query failed: ${res.status}`);
+                let res;
+                try {
+                    res = await fetch(url, {
+                        headers: { 'Accept': 'application/sparql-results+json' },
+                        mode: 'cors' // Explicitly request CORS
+                    });
+                } catch (err) {
+                    // Handle network errors gracefully (CORS, network issues, etc.)
+                    if (err.message.includes('Failed to fetch') || err.message.includes('NetworkError')) {
+                        throw new Error(`Wikidata fetch failed (likely CORS or network issue): ${err.message}`);
+                    }
+                    throw new Error(`Wikidata fetch error: ${err.message}`);
+                }
+                
+                // Handle rate limiting (429) with retry
+                if (res.status === 429) {
+                    if (retryCount < 3) {
+                        // Exponential backoff: wait 2^retryCount seconds
+                        const waitTime = Math.pow(2, retryCount) * 1000;
+                        console.warn(`Wikidata rate limited (429), retrying after ${waitTime}ms...`);
+                        await new Promise(resolve => setTimeout(resolve, waitTime));
+                        return wikidataFetch(sparql, retryCount + 1);
+                    } else {
+                        throw new Error(`Wikidata query rate limited after ${retryCount} retries`);
+                    }
+                }
+                
+                if (!res.ok) {
+                    throw new Error(`Wikidata query failed: ${res.status} ${res.statusText}`);
+                }
+                
                 const json = await res.json();
                 return (json.results?.bindings || []).map(b => ({
                     title: b.itemLabel?.value || '',
@@ -3611,16 +3982,44 @@
             `;
 
             // Wikidata can fail from file:// origins; don't abort image hydration if it does.
-            const settled = await Promise.allSettled([
-                wikidataFetch(sportsQuery),
-                wikidataFetch(museumsQuery),
-                wikidataFetch(concertsQuery),
-                wikidataFetch(theatreQuery)
-            ]);
-            const sportsItems = settled[0].status === 'fulfilled' ? settled[0].value : [];
-            const museumItems = settled[1].status === 'fulfilled' ? settled[1].value : [];
-            const concertItems = settled[2].status === 'fulfilled' ? settled[2].value : [];
-            const theatreItems = settled[3].status === 'fulfilled' ? settled[3].value : [];
+            // Execute queries sequentially with delays to avoid rate limiting
+            let sportsItems = [];
+            let museumItems = [];
+            let concertItems = [];
+            let theatreItems = [];
+            
+            try {
+                sportsItems = await wikidataFetch(sportsQuery);
+            } catch (err) {
+                console.warn('Sports query failed:', err);
+            }
+            
+            // Wait before next query
+            await new Promise(resolve => setTimeout(resolve, 1500));
+            
+            try {
+                museumItems = await wikidataFetch(museumsQuery);
+            } catch (err) {
+                console.warn('Museums query failed:', err);
+            }
+            
+            // Wait before next query
+            await new Promise(resolve => setTimeout(resolve, 1500));
+            
+            try {
+                concertItems = await wikidataFetch(concertsQuery);
+            } catch (err) {
+                console.warn('Concerts query failed:', err);
+            }
+            
+            // Wait before next query
+            await new Promise(resolve => setTimeout(resolve, 1500));
+            
+            try {
+                theatreItems = await wikidataFetch(theatreQuery);
+            } catch (err) {
+                console.warn('Theatre query failed:', err);
+            }
 
             const applyToType = (type, items, fallbackIcon) => {
                 if (!items || items.length === 0) return;
@@ -3906,6 +4305,12 @@
         let tentativeVerticalStartScrollOffset = 0;
 
         function beginDrag(clientY, clientX = 0) {
+            // Don't start drag if detail panel is visible
+            const panel = document.getElementById('detailPanel');
+            if (panel && panel.classList.contains('active')) {
+                return;
+            }
+            
             // Store tentative vertical drag info (don't commit yet)
             tentativeVerticalPointerId = activePointerId;
             tentativeVerticalStartX = clientX;
@@ -4058,6 +4463,12 @@
         // Use capture phase to check for tentative horizontal drag BEFORE gridContainer processes it
         // But actually, we want to run AFTER gridContainer's capture phase handler, so use bubble phase
         frame.addEventListener('pointerdown', (e) => {
+            // Don't start drag if detail panel is visible
+            const panel = document.getElementById('detailPanel');
+            if (panel && panel.classList.contains('active')) {
+                return;
+            }
+            
             // CRITICAL: Check if gridContainer has set up a tentative horizontal drag for this pointer
             // gridContainer's pointerdown runs in capture phase (before this bubble phase handler)
             // so tentativeHorizontalPointerId should already be set if it's a tile click
@@ -4158,8 +4569,13 @@
                 const dy = Math.abs(e.clientY - tentativeVerticalStartY);
                 const totalDistance = Math.sqrt(dx * dx + dy * dy);
                 
-                // Wait until we have at least 6px of movement before deciding
-                if (totalDistance < 6) {
+                // Use different thresholds for mouse/trackpad vs touch
+                // Trackpads often have tiny movements even for clicks, so be more forgiving
+                const isMouse = e.pointerType === 'mouse';
+                const minDistance = isMouse ? 15 : 6; // Higher threshold for mouse/trackpad
+                
+                // Wait until we have enough movement before deciding
+                if (totalDistance < minDistance) {
                     return; // Not enough movement yet
                 }
                 
@@ -4167,7 +4583,8 @@
                 if (dy > dx) {
                     // Mark that a drag occurred
                     hasDragged = true;
-                    hasSignificantDrag = true; // This is a committed drag, so it's significant
+                    // DON'T set hasSignificantDrag here during tentative phase
+                    // We'll only set it when we commit to the drag and move significantly
                     
                     // Determine direction
                     const dyActual = e.clientY - tentativeVerticalStartY;
@@ -4216,7 +4633,14 @@
             if (isDragging && activePointerId !== null && e.pointerId === activePointerId) {
                 // Mark that a drag occurred
                 hasDragged = true;
-                hasSignificantDrag = true; // Active drag is always significant
+                // For mouse/trackpad, only mark as significant if we've moved enough
+                const isMouse = e.pointerType === 'mouse';
+                if (isMouse) {
+                    const dyActual = Math.abs(e.clientY - startY);
+                    hasSignificantDrag = dyActual >= 20; // Higher threshold for mouse/trackpad
+                } else {
+                    hasSignificantDrag = true; // Touch/pen - active drag is always significant
+                }
                 
                 // Determine direction
                 const dyActual = e.clientY - startY;
@@ -4307,37 +4731,86 @@
         };
 
         frame.addEventListener('pointerup', (e) => {
+            // Find tile using stored index (more reliable than e.target.closest)
+            let tile = null;
+            let tileTitle = 'none';
+            if (tilePointerDownIndex >= 0) {
+                tile = gridContainer.querySelector(`.square[data-index="${tilePointerDownIndex}"]`);
+                if (tile) {
+                    const titleEl = tile.querySelector('.square-title');
+                    tileTitle = titleEl ? titleEl.textContent : 'no title';
+                }
+            }
+            // Fallback to e.target.closest if we don't have a stored index
+            if (!tile) {
+                tile = e.target?.closest ? e.target.closest('.square') : null;
+                if (tile) {
+                    const titleEl = tile.querySelector('.square-title');
+                    tileTitle = titleEl ? titleEl.textContent : 'no title';
+                }
+            }
+            
+            // Calculate timing and distance for click detection (used throughout this handler)
+            const pointerUpTime = performance.now();
+            const timeSinceDown = tilePointerDownTime > 0 ? (pointerUpTime - tilePointerDownTime) : 0;
+            const distanceX = tilePointerDownTime > 0 ? Math.abs(e.clientX - tilePointerDownX) : 0;
+            const distanceY = tilePointerDownTime > 0 ? Math.abs(e.clientY - tilePointerDownY) : 0;
+            const totalDistance = Math.sqrt(distanceX * distanceX + distanceY * distanceY);
+            
+            
             // If frame skipped this pointer (tentative horizontal drag that never committed), treat as click
             if (frameSkippedPointerId === e.pointerId && frameSkippedTileIndex >= 0) {
                 // More forgiving click detection - if no drag occurred, it's a click
-                const pointerUpTime = performance.now();
-                const timeSinceDown = tilePointerDownTime > 0 ? (pointerUpTime - tilePointerDownTime) : 0;
-                const distanceX = tilePointerDownTime > 0 ? Math.abs(e.clientX - tilePointerDownX) : 0;
-                const distanceY = tilePointerDownTime > 0 ? Math.abs(e.clientY - tilePointerDownY) : 0;
-                const totalDistance = Math.sqrt(distanceX * distanceX + distanceY * distanceY);
                 
-                // Very forgiving: if no significant drag occurred, allow click
-                const isQuickClick = !hasSignificantDrag && 
-                                    (tilePointerDownTime === 0 || timeSinceDown < 500) && // Very generous time tolerance
-                                    (tilePointerDownTime === 0 || totalDistance < 15); // Very generous distance tolerance
+                // Use different thresholds for mouse/trackpad vs touch
+                const isMouse = e.pointerType === 'mouse';
+                const maxClickDistance = isMouse ? 30 : 15; // More forgiving for mouse/trackpad
+                const maxClickTime = isMouse ? 800 : 500; // More time for mouse/trackpad
+                
+                // For mouse/trackpad, ignore hasSignificantDrag - only check distance and time
+                // For touch, require hasSignificantDrag to be false
+                let isQuickClick = false;
+                if (isMouse) {
+                    // Mouse/trackpad: ignore hasSignificantDrag
+                    isQuickClick = (tilePointerDownTime === 0 || timeSinceDown < maxClickTime) && 
+                                  (tilePointerDownTime === 0 || totalDistance < maxClickDistance);
+                } else {
+                    // Touch: require no significant drag
+                    isQuickClick = !hasSignificantDrag && 
+                                  (tilePointerDownTime === 0 || timeSinceDown < maxClickTime) && 
+                                  (tilePointerDownTime === 0 || totalDistance < maxClickDistance);
+                }
                 
                 if (isQuickClick) {
                     // This was a click - show detail panel
                     showDetailPanel(frameSkippedTileIndex);
-                    // Clear state
+                    // Clear ALL drag state to prevent getting stuck
                     frameSkippedPointerId = null;
                     frameSkippedTileIndex = -1;
                     tilePointerDownTime = 0;
                     tilePointerDownIndex = -1;
                     hasDragged = false;
                     hasSignificantDrag = false;
+                    // Clear drag state variables
+                    isDragging = false;
+                    if (activePointerId !== null) {
+                        try { frame.releasePointerCapture(activePointerId); } catch {}
+                        activePointerId = null;
+                    }
+                    tentativeVerticalPointerId = null;
+                    dragStartCenterRowIndex = null;
+                    frame.style.cursor = 'default';
+                    if (frozenScrollOffset !== null) {
+                        frozenScrollOffset = null;
+                    }
                     return;
+                } else {
                 }
             }
             
             // Also check for clicks on tiles even if frame didn't skip
             // This handles cases where the tile was clicked but frame didn't skip
-            const tile = e.target?.closest ? e.target.closest('.square') : null;
+            // (tileTitle already declared at top of function)
             
             // Handle calendar tile clicks first - they should always be clickable
             if (tile && tile.classList.contains('calendar')) {
@@ -4353,19 +4826,64 @@
                 return;
             }
             
-            if (tile && !tile.classList.contains('calendar') && !hasSignificantDrag) {
-                const eventIndex = parseInt(tile.dataset.index || '-1', 10);
-                if (eventIndex >= 0) {
+            // Use stored index if available, otherwise try to get from tile
+            let eventIndex = tilePointerDownIndex;
+            if (eventIndex < 0 && tile) {
+                eventIndex = parseInt(tile.dataset.index || '-1', 10);
+            }
+            
+            // Check if this is a calendar tile
+            if (tile && tile.classList.contains('calendar')) {
+                // Calendar tile click handling is already done above
+            } else if (eventIndex >= 0 && !hasSignificantDrag) {
+                // Use different thresholds for mouse/trackpad vs touch
+                const isMouse = e.pointerType === 'mouse';
+                const maxClickDistance = isMouse ? 30 : 15; // Even more forgiving for mouse/trackpad
+                const maxClickTime = isMouse ? 800 : 500; // More time for mouse/trackpad
+                
+                // For mouse/trackpad, completely ignore hasSignificantDrag - only check distance and time
+                // For touch, require hasSignificantDrag to be false
+                let isClick = false;
+                if (isMouse) {
+                    // Mouse/trackpad: ignore hasSignificantDrag, only check actual movement
+                    isClick = (tilePointerDownTime === 0 || timeSinceDown < maxClickTime) && 
+                             (tilePointerDownTime === 0 || totalDistance < maxClickDistance);
+                } else {
+                    // Touch: require no significant drag
+                    isClick = !hasSignificantDrag && 
+                             (tilePointerDownTime === 0 || timeSinceDown < maxClickTime) && 
+                             (tilePointerDownTime === 0 || totalDistance < maxClickDistance);
+                }
+                
+                if (isClick) {
                     // If no significant drag occurred and we're on a tile, treat as click
                     showDetailPanel(eventIndex);
-                    // Clear state
+                    // Clear ALL drag state to prevent getting stuck
                     hasDragged = false;
                     hasSignificantDrag = false;
                     tilePointerDownTime = 0;
                     tilePointerDownIndex = -1;
                     frameSkippedPointerId = null;
                     frameSkippedTileIndex = -1;
+                    // Clear drag state variables
+                    isDragging = false;
+                    if (activePointerId !== null) {
+                        try { frame.releasePointerCapture(activePointerId); } catch {}
+                        activePointerId = null;
+                    }
+                    tentativeVerticalPointerId = null;
+                    dragStartCenterRowIndex = null;
+                    frame.style.cursor = 'default';
+                    if (frozenScrollOffset !== null) {
+                        frozenScrollOffset = null;
+                    }
                     return;
+                } else {
+                    // Don't show panel, continue to drag handling - fall through to endPointerDrag
+                }
+            } else {
+                if (eventIndex < 0) {
+                } else if (hasSignificantDrag && e.pointerType !== 'mouse') {
                 }
             }
             
@@ -4391,16 +4909,29 @@
 
         // Mouse fallback (kept for older browsers); ignore if a pointer drag is active
         frame.addEventListener('mousedown', (e) => {
-            if (activePointerId !== null || isKeyboardScrolling || isSnapping) return;
+            // Don't start drag if detail panel is visible
+            const panel = document.getElementById('detailPanel');
+            if (panel && panel.classList.contains('active')) {
+                return;
+            }
+            
+            if (activePointerId !== null || isKeyboardScrolling || isSnapping) {
+                return;
+            }
             // Don't start vertical drag if horizontal drag is active
-            if (horizontalPointerId !== null) return;
+            if (horizontalPointerId !== null) {
+                return;
+            }
             if (e.button === 0) { // Left mouse button
                 activePointerId = 'mouse'; // Use a special ID for mouse
                 pointerDownTime = performance.now();
                 
                 // Track tile information for click detection
                 const tile = e.target?.closest ? e.target.closest('.square') : null;
+                let tileTitle = 'none';
                 if (tile) {
+                    const titleEl = tile.querySelector('.square-title');
+                    tileTitle = titleEl ? titleEl.textContent : 'no title';
                     tilePointerDownTime = performance.now();
                     tilePointerDownIndex = parseInt(tile.dataset.index || '-1', 10);
                     tilePointerDownX = e.clientX;
@@ -4409,6 +4940,7 @@
                     hasDragged = false;
                     hasSignificantDrag = false;
                 }
+                
                 
                 pointerDownCalendarEl = e.target?.closest ? e.target.closest('.square.calendar') : null;
                 beginDrag(e.clientY, e.clientX);
@@ -5052,28 +5584,41 @@
         }
 
         frame.addEventListener('mouseup', (e) => {
-            if (activePointerId !== 'mouse') return;
+            
+            if (activePointerId !== 'mouse') {
+                return;
+            }
+            
+            const pointerUpTime = performance.now();
+            const timeSinceDown = tilePointerDownTime > 0 ? (pointerUpTime - tilePointerDownTime) : 0;
             
             // Check for clicks on tiles (similar to pointerup handler)
             const tile = e.target?.closest ? e.target.closest('.square') : null;
+            let tileTitle = 'none';
+            if (tile) {
+                const titleEl = tile.querySelector('.square-title');
+                tileTitle = titleEl ? titleEl.textContent : 'no title';
+            }
             
             // Handle calendar tile clicks first - they should always be clickable
             if (tile && tile.classList.contains('calendar')) {
                 selectCalendarTile(tile);
-                // Clear state
+                // Clear ALL drag state to prevent getting stuck
                 hasDragged = false;
                 hasSignificantDrag = false;
                 tilePointerDownTime = 0;
                 tilePointerDownIndex = -1;
                 pointerDownCalendarEl = null;
-                activePointerId = null;
-                if (isDragging) {
-                    endDragAndSnap();
-                } else {
-                    // Clear tentative vertical drag if it exists
-                    if (tentativeVerticalPointerId !== null) {
-                        tentativeVerticalPointerId = null;
-                    }
+                isDragging = false;
+                if (activePointerId !== null) {
+                    try { frame.releasePointerCapture(activePointerId); } catch {}
+                    activePointerId = null;
+                }
+                tentativeVerticalPointerId = null;
+                dragStartCenterRowIndex = null;
+                frame.style.cursor = 'default';
+                if (frozenScrollOffset !== null) {
+                    frozenScrollOffset = null;
                 }
                 return;
             }
@@ -5082,8 +5627,6 @@
             if (tile && !tile.classList.contains('calendar') && !hasSignificantDrag) {
                 const eventIndex = parseInt(tile.dataset.index || '-1', 10);
                 if (eventIndex >= 0) {
-                    const pointerUpTime = performance.now();
-                    const timeSinceDown = tilePointerDownTime > 0 ? (pointerUpTime - tilePointerDownTime) : 0;
                     const distanceX = tilePointerDownTime > 0 ? Math.abs(e.clientX - tilePointerDownX) : 0;
                     const distanceY = tilePointerDownTime > 0 ? Math.abs(e.clientY - tilePointerDownY) : 0;
                     const totalDistance = Math.sqrt(distanceX * distanceX + distanceY * distanceY);
@@ -5096,19 +5639,21 @@
                     if (isClick) {
                         // Handle click directly here
                         showDetailPanel(eventIndex);
-                        // Clear state
+                        // Clear ALL drag state to prevent getting stuck
                         hasDragged = false;
                         hasSignificantDrag = false;
                         tilePointerDownTime = 0;
                         tilePointerDownIndex = -1;
-                        activePointerId = null;
-                        if (isDragging) {
-                            endDragAndSnap();
-                        } else {
-                            // Clear tentative vertical drag if it exists
-                            if (tentativeVerticalPointerId !== null) {
-                                tentativeVerticalPointerId = null;
-                            }
+                        isDragging = false;
+                        if (activePointerId !== null) {
+                            try { frame.releasePointerCapture(activePointerId); } catch {}
+                            activePointerId = null;
+                        }
+                        tentativeVerticalPointerId = null;
+                        dragStartCenterRowIndex = null;
+                        frame.style.cursor = 'default';
+                        if (frozenScrollOffset !== null) {
+                            frozenScrollOffset = null;
                         }
                         return;
                     }
