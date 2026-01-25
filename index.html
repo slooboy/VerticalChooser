@@ -545,6 +545,7 @@
         .calendar-grid {
             display: grid;
             grid-template-columns: repeat(7, 1fr);
+            grid-auto-rows: 1fr; /* Make all rows equal height */
             border: 2px solid #666;
             border-radius: 4px;
             overflow: hidden;
@@ -571,7 +572,6 @@
         }
         
         .calendar-day {
-            aspect-ratio: 1;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -583,7 +583,8 @@
             transition: background 0.2s;
             border-right: 1px solid #666;
             border-bottom: 1px solid #666;
-            min-height: 50px;
+            min-height: 60px; /* Minimum height for consistency */
+            /* Remove aspect-ratio to allow flexible height based on row count */
         }
         
         .calendar-day:nth-child(7n) {
