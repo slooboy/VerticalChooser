@@ -370,6 +370,68 @@
             opacity: 1;
         }
         
+        /* Placeholder panels for Share and Add to Calendar */
+        .placeholder-panel {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        
+        .placeholder-panel.active {
+            display: flex;
+            opacity: 1;
+        }
+        
+        .placeholder-panel-content {
+            max-width: 500px;
+            width: 90%;
+            background: #e6f3f8;
+            border-radius: 12px;
+            padding: 40px;
+            position: relative;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+        
+        .placeholder-panel-close {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.1);
+            border: 2px solid #333;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 24px;
+            color: #333;
+            transition: all 0.2s;
+            z-index: 10;
+        }
+        
+        .placeholder-panel-close:hover {
+            background: rgba(0, 0, 0, 0.2);
+            transform: scale(1.1);
+        }
+        
+        .placeholder-panel-text {
+            font-size: 20px;
+            color: #333;
+            text-align: center;
+            padding: 20px 0;
+        }
+        
         .detail-panel-content {
             max-width: 900px;
             width: 100%;
@@ -687,6 +749,22 @@
             </div>
         </div>
     </div>
+    
+    <!-- Placeholder panel for Share -->
+    <div class="placeholder-panel" id="sharePanel">
+        <div class="placeholder-panel-content">
+            <button class="placeholder-panel-close" id="sharePanelClose" aria-label="Close">×</button>
+            <div class="placeholder-panel-text">Sharing will happen from here</div>
+        </div>
+    </div>
+    
+    <!-- Placeholder panel for Add to Calendar -->
+    <div class="placeholder-panel" id="calendarPanel">
+        <div class="placeholder-panel-content">
+            <button class="placeholder-panel-close" id="calendarPanelClose" aria-label="Close">×</button>
+            <div class="placeholder-panel-text">Adding to calendar will happen from here</div>
+        </div>
+    </div>
 
     <script src="js/content.js"></script>
     <script>
@@ -799,22 +877,46 @@
 
         function applyConcertTitleTemplates() {
             const squares = gridContainer.querySelectorAll('.square');
-            const usedTitles = new Set();
+            const usedTitles = new Set(); // Global uniqueness
+            const usedTitlesPerRow = new Map(); // Per-row uniqueness for time-based rows
+            
             for (let i = 0; i < allEvents.length; i++) {
                 const ev = allEvents[i];
                 if (!ev || ev.type !== 'concert') continue;
 
+                // Get row index for this event
+                const row = Math.floor(i / cols);
+                const rowHeading = getRowHeading(row);
+                const timeBasedRows = ['COMING SOON', 'TONIGHT', 'THIS WEEK', 'THIS WEEKEND'];
+                const isTimeBasedRow = timeBasedRows.includes(rowHeading);
+                
+                // Initialize used titles set for this row if needed
+                if (isTimeBasedRow && !usedTitlesPerRow.has(row)) {
+                    usedTitlesPerRow.set(row, new Set());
+                }
+                const rowUsedTitles = isTimeBasedRow ? usedTitlesPerRow.get(row) : null;
+
                 let next = '';
                 for (let tries = 0; tries < 40; tries++) {
                     const candidate = generateConcertTitle();
+                    // Check global uniqueness
                     if (!usedTitles.has(candidate)) {
-                        next = candidate;
-                        break;
+                        // For time-based rows, also check row-level uniqueness
+                        if (!isTimeBasedRow || !rowUsedTitles.has(candidate)) {
+                            next = candidate;
+                            break;
+                        }
                     }
                 }
-                if (!next) next = generateConcertTitle();
+                if (!next) {
+                    // Fallback: generate any title
+                    next = generateConcertTitle();
+                }
 
                 usedTitles.add(next);
+                if (isTimeBasedRow && rowUsedTitles) {
+                    rowUsedTitles.add(next);
+                }
                 ev.title = next;
 
                 const el = squares[i];
@@ -1789,6 +1891,10 @@
         const familyTimeRowTiles = buildFamilyTimeRowTiles();
         const nearYouRowTiles = buildNearYouRowTiles();
 
+        // Track used titles and event indices per row to prevent duplicates in time-based rows
+        const usedTitlesPerRow = new Map(); // rowIndex -> Set of titles
+        const usedEventIndicesPerRow = new Map(); // rowIndex -> Set of event indices from allEventTypes
+        
         // Fill grid with events (row 0 is the calendar month selector)
         for (let i = 0; i < totalEvents; i++) {
             const row = Math.floor(i / cols);
@@ -1811,21 +1917,95 @@
                 continue;
             }
 
-            // Cycle through available event types for remaining rows
-            const eventIndex = (i - cols) % allEventTypes.length;
-            const nextEvent = {
-                ...allEventTypes[eventIndex],
-                label: ''
-            };
+            // Get row heading to check if this is a time-based row
+            const rowHeading = getRowHeading(row);
+            const timeBasedRows = ['COMING SOON', 'TONIGHT', 'THIS WEEK', 'THIS WEEKEND'];
+            const isTimeBasedRow = timeBasedRows.includes(rowHeading);
+            
+            // Initialize used titles and event indices sets for this row if needed
+            if (isTimeBasedRow) {
+                if (!usedTitlesPerRow.has(row)) {
+                    usedTitlesPerRow.set(row, new Set());
+                }
+                if (!usedEventIndicesPerRow.has(row)) {
+                    usedEventIndicesPerRow.set(row, new Set());
+                }
+            }
+            const usedTitles = isTimeBasedRow ? usedTitlesPerRow.get(row) : null;
+            const usedEventIndices = isTimeBasedRow ? usedEventIndicesPerRow.get(row) : null;
+            
+            // For time-based rows, exclude restaurants and museums, and prevent duplicate titles/events
+            let nextEvent = null;
+            if (isTimeBasedRow) {
+                // Find next eligible event (skip restaurants, museums, already-used titles, and already-used events)
+                let attempts = 0;
+                let eventIndex = (i - cols) % allEventTypes.length;
+                while (attempts < allEventTypes.length * 2) { // Try harder to find unique events
+                    const candidate = allEventTypes[eventIndex];
+                    // Check if eligible: not restaurant/museum, and not already used in this row
+                    if (candidate.type !== 'restaurant' && candidate.type !== 'museum') {
+                        // Check if this event index has already been used in this row
+                        if (usedEventIndices.has(eventIndex)) {
+                            eventIndex = (eventIndex + 1) % allEventTypes.length;
+                            attempts++;
+                            continue;
+                        }
+                        
+                        // For concerts, titles are generated later, so we'll check title uniqueness then
+                        // For non-concerts, check if title is already used in this row
+                        if (candidate.type === 'concert') {
+                            // Concerts: allow for now, but mark event index as used
+                            // Title uniqueness will be handled by applyConcertTitleTemplates()
+                            nextEvent = { ...candidate, label: '' };
+                            usedEventIndices.add(eventIndex);
+                            break;
+                        } else {
+                            // Non-concerts: check title uniqueness
+                            if (!usedTitles.has(candidate.title)) {
+                                nextEvent = { ...candidate, label: '' };
+                                usedTitles.add(candidate.title);
+                                usedEventIndices.add(eventIndex);
+                                break;
+                            }
+                        }
+                    }
+                    eventIndex = (eventIndex + 1) % allEventTypes.length;
+                    attempts++;
+                }
+                // Fallback if somehow no eligible event found
+                if (!nextEvent) {
+                    // Find any unused eligible event
+                    for (let fallbackIdx = 0; fallbackIdx < allEventTypes.length; fallbackIdx++) {
+                        const candidate = allEventTypes[fallbackIdx];
+                        if (candidate.type !== 'restaurant' && candidate.type !== 'museum' && 
+                            !usedEventIndices.has(fallbackIdx)) {
+                            nextEvent = { ...candidate, label: '' };
+                            if (candidate.type !== 'concert' && !usedTitles.has(candidate.title)) {
+                                usedTitles.add(candidate.title);
+                            }
+                            usedEventIndices.add(fallbackIdx);
+                            break;
+                        }
+                    }
+                    // Last resort: use any event
+                    if (!nextEvent) {
+                        const fallbackIndex = (i - cols) % allEventTypes.length;
+                        nextEvent = { ...allEventTypes[fallbackIndex], label: '' };
+                    }
+                }
+            } else {
+                // For non-time-based rows, use all events normally
+                const eventIndex = (i - cols) % allEventTypes.length;
+                nextEvent = {
+                    ...allEventTypes[eventIndex],
+                    label: ''
+                };
+            }
             // Avoid loading obviously-bad TMDB placeholder URLs (many resolve to a clapperboard image).
             if (typeof nextEvent.imageUrl === 'string' && nextEvent.imageUrl.includes('image.tmdb.org')) {
                 const lower = nextEvent.imageUrl.toLowerCase();
                 const looksFake = lower.includes('qitn9c8') || lower.includes('3q3q3') || lower.includes('jqjq') || lower.includes('qjqjq');
                 if (looksFake) nextEvent.imageUrl = '';
-            }
-            // For music events, generate specific titles via templates
-            if (nextEvent.type === 'concert') {
-                nextEvent.title = generateConcertTitle();
             }
             allEvents.push(nextEvent);
         }
@@ -2889,12 +3069,40 @@
             });
         }
         
+        // Placeholder panel functions
+        function showSharePanel() {
+            const panel = document.getElementById('sharePanel');
+            if (panel) {
+                panel.classList.add('active');
+            }
+        }
+        
+        function hideSharePanel() {
+            const panel = document.getElementById('sharePanel');
+            if (panel) {
+                panel.classList.remove('active');
+            }
+        }
+        
+        function showCalendarPanel() {
+            const panel = document.getElementById('calendarPanel');
+            if (panel) {
+                panel.classList.add('active');
+            }
+        }
+        
+        function hideCalendarPanel() {
+            const panel = document.getElementById('calendarPanel');
+            if (panel) {
+                panel.classList.remove('active');
+            }
+        }
+        
         const detailPanelShare = document.getElementById('detailPanelShare');
         if (detailPanelShare) {
             detailPanelShare.addEventListener('click', (e) => {
                 e.stopPropagation();
-                // TODO: Implement share functionality
-                console.log('Share clicked');
+                showSharePanel();
             });
         }
         
@@ -2902,8 +3110,43 @@
         if (detailPanelCalendar) {
             detailPanelCalendar.addEventListener('click', (e) => {
                 e.stopPropagation();
-                // TODO: Implement calendar functionality
-                console.log('Add to Calendar clicked');
+                showCalendarPanel();
+            });
+        }
+        
+        // Close button handlers for placeholder panels
+        const sharePanelClose = document.getElementById('sharePanelClose');
+        if (sharePanelClose) {
+            sharePanelClose.addEventListener('click', (e) => {
+                e.stopPropagation();
+                hideSharePanel();
+            });
+        }
+        
+        const calendarPanelClose = document.getElementById('calendarPanelClose');
+        if (calendarPanelClose) {
+            calendarPanelClose.addEventListener('click', (e) => {
+                e.stopPropagation();
+                hideCalendarPanel();
+            });
+        }
+        
+        // Close placeholder panels when clicking outside
+        const sharePanel = document.getElementById('sharePanel');
+        if (sharePanel) {
+            sharePanel.addEventListener('click', (e) => {
+                if (e.target === sharePanel) {
+                    hideSharePanel();
+                }
+            });
+        }
+        
+        const calendarPanel = document.getElementById('calendarPanel');
+        if (calendarPanel) {
+            calendarPanel.addEventListener('click', (e) => {
+                if (e.target === calendarPanel) {
+                    hideCalendarPanel();
+                }
             });
         }
 
