@@ -569,6 +569,7 @@
         
         .detail-panel-actions {
             display: flex;
+            flex-direction: row;
             gap: 15px;
             justify-content: center;
             padding-top: 20px;
@@ -578,9 +579,19 @@
             margin-top: auto;
         }
         
+        /* Stack buttons vertically on narrow screens */
+        @media (max-width: 600px) {
+            .detail-panel-actions {
+                flex-direction: column;
+                gap: 10px;
+                align-items: stretch;
+            }
+        }
+        
         .detail-panel-button {
             display: flex;
             align-items: center;
+            justify-content: center;
             gap: 8px;
             padding: 12px 24px;
             border-radius: 8px;
@@ -591,6 +602,15 @@
             font-weight: 600;
             cursor: pointer;
             transition: all 0.2s;
+            min-width: 0; /* Allow buttons to shrink */
+        }
+        
+        /* Make buttons full width on narrow screens */
+        @media (max-width: 600px) {
+            .detail-panel-button {
+                width: 100%;
+                padding: 14px 20px;
+            }
         }
         
         .detail-panel-button:hover {
@@ -2752,6 +2772,7 @@
                 if (frozenScrollOffset !== null) {
                     frozenScrollOffset = null;
                 }
+                e.stopPropagation(); // Prevent other handlers from processing this
                 return;
             }
             
@@ -2934,6 +2955,14 @@
             tilePointerDownX = e.clientX;
             tilePointerDownY = e.clientY;
             updateDragIndicatorDebug('no drag', 'pointerdown');
+            
+            // Calendar tiles should not trigger horizontal drag - they're just clickable
+            if (tile.classList.contains('calendar')) {
+                // Store calendar tile for potential click handling
+                pointerDownCalendarEl = tile;
+                // Don't set up horizontal drag for calendar tiles
+                return;
+            }
             
             // Clear any stale horizontal drag state for this pointer
             if (horizontalPointerId === e.pointerId) {
@@ -4731,23 +4760,49 @@
         };
 
         frame.addEventListener('pointerup', (e) => {
-            // Find tile using stored index (more reliable than e.target.closest)
-            let tile = null;
+            // ALWAYS check the actual clicked tile first (from e.target.closest)
+            // This is more reliable than stored indices which might be stale
+            let tile = e.target?.closest ? e.target.closest('.square') : null;
             let tileTitle = 'none';
-            if (tilePointerDownIndex >= 0) {
+            if (tile) {
+                const titleEl = tile.querySelector('.square-title');
+                tileTitle = titleEl ? titleEl.textContent : 'no title';
+            }
+            
+            // Fallback to stored index only if we didn't find a tile from the click
+            if (!tile && tilePointerDownIndex >= 0) {
                 tile = gridContainer.querySelector(`.square[data-index="${tilePointerDownIndex}"]`);
                 if (tile) {
                     const titleEl = tile.querySelector('.square-title');
                     tileTitle = titleEl ? titleEl.textContent : 'no title';
                 }
             }
-            // Fallback to e.target.closest if we don't have a stored index
-            if (!tile) {
-                tile = e.target?.closest ? e.target.closest('.square') : null;
-                if (tile) {
-                    const titleEl = tile.querySelector('.square-title');
-                    tileTitle = titleEl ? titleEl.textContent : 'no title';
+            
+            // Handle calendar tile clicks FIRST - before any other logic
+            // This prevents showing wrong detail panels
+            if (tile && tile.classList.contains('calendar')) {
+                selectCalendarTile(tile);
+                // Clear ALL drag state to prevent getting stuck
+                hasDragged = false;
+                hasSignificantDrag = false;
+                tilePointerDownTime = 0;
+                tilePointerDownIndex = -1;
+                frameSkippedPointerId = null;
+                frameSkippedTileIndex = -1;
+                pointerDownCalendarEl = null;
+                isDragging = false;
+                if (activePointerId !== null) {
+                    try { frame.releasePointerCapture(activePointerId); } catch {}
+                    activePointerId = null;
                 }
+                tentativeVerticalPointerId = null;
+                dragStartCenterRowIndex = null;
+                frame.style.cursor = 'default';
+                if (frozenScrollOffset !== null) {
+                    frozenScrollOffset = null;
+                }
+                e.stopPropagation(); // Prevent other handlers from processing this
+                return;
             }
             
             // Calculate timing and distance for click detection (used throughout this handler)
@@ -4760,8 +4815,34 @@
             
             // If frame skipped this pointer (tentative horizontal drag that never committed), treat as click
             if (frameSkippedPointerId === e.pointerId && frameSkippedTileIndex >= 0) {
-                // More forgiving click detection - if no drag occurred, it's a click
+                // Check if the frame-skipped tile is actually a calendar tile
+                const skippedTile = gridContainer.querySelector(`.square[data-index="${frameSkippedTileIndex}"]`);
+                if (skippedTile && skippedTile.classList.contains('calendar')) {
+                    // It's a calendar tile - show calendar panel
+                    selectCalendarTile(skippedTile);
+                    // Clear ALL drag state
+                    frameSkippedPointerId = null;
+                    frameSkippedTileIndex = -1;
+                    tilePointerDownTime = 0;
+                    tilePointerDownIndex = -1;
+                    hasDragged = false;
+                    hasSignificantDrag = false;
+                    isDragging = false;
+                    if (activePointerId !== null) {
+                        try { frame.releasePointerCapture(activePointerId); } catch {}
+                        activePointerId = null;
+                    }
+                    tentativeVerticalPointerId = null;
+                    dragStartCenterRowIndex = null;
+                    frame.style.cursor = 'default';
+                    if (frozenScrollOffset !== null) {
+                        frozenScrollOffset = null;
+                    }
+                    e.stopPropagation();
+                    return;
+                }
                 
+                // More forgiving click detection - if no drag occurred, it's a click
                 // Use different thresholds for mouse/trackpad vs touch
                 const isMouse = e.pointerType === 'mouse';
                 const maxClickDistance = isMouse ? 30 : 15; // More forgiving for mouse/trackpad
@@ -4804,7 +4885,6 @@
                         frozenScrollOffset = null;
                     }
                     return;
-                } else {
                 }
             }
             
@@ -4812,30 +4892,14 @@
             // This handles cases where the tile was clicked but frame didn't skip
             // (tileTitle already declared at top of function)
             
-            // Handle calendar tile clicks first - they should always be clickable
-            if (tile && tile.classList.contains('calendar')) {
-                selectCalendarTile(tile);
-                // Clear state
-                hasDragged = false;
-                hasSignificantDrag = false;
-                tilePointerDownTime = 0;
-                tilePointerDownIndex = -1;
-                frameSkippedPointerId = null;
-                frameSkippedTileIndex = -1;
-                pointerDownCalendarEl = null;
-                return;
-            }
-            
             // Use stored index if available, otherwise try to get from tile
             let eventIndex = tilePointerDownIndex;
             if (eventIndex < 0 && tile) {
                 eventIndex = parseInt(tile.dataset.index || '-1', 10);
             }
             
-            // Check if this is a calendar tile
-            if (tile && tile.classList.contains('calendar')) {
-                // Calendar tile click handling is already done above
-            } else if (eventIndex >= 0 && !hasSignificantDrag) {
+            // Only process non-calendar tiles
+            if (tile && !tile.classList.contains('calendar') && eventIndex >= 0 && !hasSignificantDrag) {
                 // Use different thresholds for mouse/trackpad vs touch
                 const isMouse = e.pointerType === 'mouse';
                 const maxClickDistance = isMouse ? 30 : 15; // Even more forgiving for mouse/trackpad
@@ -5620,6 +5684,7 @@
                 if (frozenScrollOffset !== null) {
                     frozenScrollOffset = null;
                 }
+                e.stopPropagation(); // Prevent other handlers from processing this
                 return;
             }
             
